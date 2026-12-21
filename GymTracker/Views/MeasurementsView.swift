@@ -12,7 +12,8 @@ struct MeasurementsView: View {
     @State private var values: [MeasurementSite: Double] = [:]
     /// What `day` held when it was loaded or saved, to tell whether anything typed is unsaved.
     @State private var loadedValues: [MeasurementSite: Double] = [:]
-    /// A day asked for while typed values were unsaved; the dialog asks what to do with them.
+    /// A day asked for while typed values were unsaved; a row in the Log section asks what to do
+    /// with them. Inline rather than a dialog, which the date picker's open calendar could block.
     @State private var pendingDay: Date?
     @State private var chartSite: MeasurementSite = .waist
     @State private var savedNote: String?
@@ -48,6 +49,25 @@ struct MeasurementsView: View {
                             .accessibilityLabel("\(site.label) in \(metric ? "centimetres" : "inches")")
                         Text(unit).foregroundStyle(.secondary)
                     }
+                }
+                if let pendingDay {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("The measurements typed for \(day.formatted(.dateTime.day().month(.abbreviated))) are not saved. Save them before going to \(pendingDay.formatted(.dateTime.day().month(.abbreviated)))?")
+                            .font(.subheadline)
+                        HStack {
+                            Button("Save") {
+                                save()
+                                switchToPending()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            Button("Discard", role: .destructive) { switchToPending() }
+                                .buttonStyle(.bordered)
+                            Spacer()
+                            Button("Stay") { self.pendingDay = nil }
+                                .buttonStyle(.borderless)
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
                 Button("Save", systemImage: "checkmark") {
                     // A number field hands its value over when editing ends, so end it first and
@@ -117,17 +137,6 @@ struct MeasurementsView: View {
         }
         .onAppear { load() }
         .onChange(of: day) { _, _ in load() }
-        .confirmationDialog("Save the measurements you typed?",
-                            isPresented: Binding(get: { pendingDay != nil }, set: { if !$0 { pendingDay = nil } }),
-                            titleVisibility: .visible) {
-            Button("Save") {
-                save()
-                switchToPending()
-            }
-            Button("Discard", role: .destructive) { switchToPending() }
-        } message: {
-            Text("They are for \(day.formatted(.dateTime.day().month(.abbreviated))) and have not been saved yet.")
-        }
     }
 
     /// Moves to `date`, first asking about typed values that are not saved. The focused field
@@ -149,9 +158,10 @@ struct MeasurementsView: View {
         pendingDay = nil
     }
 
-    /// A cleared field and one never filled read the same.
+    /// A cleared field and one never filled read the same, and values compare at the two decimals
+    /// the field shows: a reading loaded in inches (33.0708…) comes back from the field as 33.07.
     private func normalized(_ values: [MeasurementSite: Double]) -> [MeasurementSite: Double] {
-        values.filter { $0.value > 0 }
+        values.filter { $0.value > 0 }.mapValues { ($0 * 100).rounded() }
     }
 
     private func entriesOn(_ date: Date) -> [MeasurementEntry] {
@@ -186,7 +196,14 @@ struct MeasurementsView: View {
             let current = existing.first { $0.siteRaw == site.rawValue }
             if let typed = values[site], typed > 0 {
                 let cm = metric ? typed : typed * Units.cmPerInch
-                if let current { current.cm = cm } else { context.insert(MeasurementEntry(date: day, site: site, cm: cm)) }
+                if let current {
+                    // Left as stored when the field still shows it, so an inch reading the field
+                    // rounded to two decimals is not written back a hair off.
+                    let unchanged = loadedValues[site].map { ($0 * 100).rounded() == (typed * 100).rounded() } ?? false
+                    if !unchanged { current.cm = cm }
+                } else {
+                    context.insert(MeasurementEntry(date: day, site: site, cm: cm))
+                }
                 saved += 1
             } else if let current {
                 context.delete(current)

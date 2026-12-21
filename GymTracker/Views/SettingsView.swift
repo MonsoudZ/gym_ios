@@ -88,15 +88,18 @@ private struct SettingsForm: View {
             }
 
             Section {
-                Picker("Units", selection: $settings.usesMetric) {
+                // The exercises follow the lifter's pick here, in the setter, not in an onChange:
+                // a restore also changes the setting, and must not have its exercises re-mapped.
+                Picker("Units", selection: Binding(get: { settings.usesMetric }, set: { metric in
+                    guard metric != settings.usesMetric else { return }
+                    settings.usesMetric = metric
+                    Seeder.applyUnits(metric: metric, context: context)
+                })) {
                     Text("Pounds, feet and inches").tag(false)
                     Text("Kilograms and centimetres").tag(true)
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-                .onChange(of: settings.usesMetric) { _, metric in
-                    Seeder.applyUnits(metric: metric, context: context)
-                }
             } header: {
                 Text("Units")
             } footer: {
@@ -104,14 +107,16 @@ private struct SettingsForm: View {
             }
 
             Section {
-                Picker("Rep ranges", selection: $settings.repStyle) {
+                Picker("Rep ranges", selection: Binding(get: { settings.repStyle }, set: { style in
+                    let old = settings.repStyle
+                    guard style != old else { return }
+                    settings.repStyle = style
+                    Seeder.applyRepStyle(from: old, to: style, context: context)
+                })) {
                     ForEach(RepStyle.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-                .onChange(of: settings.repStyle) { old, new in
-                    Seeder.applyRepStyle(from: old, to: new, context: context)
-                }
             } header: {
                 Text("Rep ranges")
             } footer: {

@@ -29,8 +29,10 @@ struct ProgressTabView: View {
             List {
                 if let lastSession {
                     if let settings = settingsList.first {
+                        let histories = ReviewService.histories(exercises)
                         let review = ReviewService.review(settings: settings, programs: programs, exercises: exercises,
-                                                          completed: completed, weights: weights, intake: intake)
+                                                          completed: completed, weights: weights, intake: intake,
+                                                          histories: histories)
                         Section {
                             NavigationLink { TrainingReviewView(review: review, metric: metric) } label: {
                                 ReviewSummary(review: review)
@@ -39,7 +41,8 @@ struct ProgressTabView: View {
                             Text("This week")
                         }
                         if let block = ReviewService.block(settings: settings, programs: programs, exercises: exercises,
-                                                           completed: completed, weights: weights, waist: measurements) {
+                                                           completed: completed, weights: weights, waist: measurements,
+                                                           histories: histories) {
                             Section {
                                 NavigationLink { BlockReviewView(block: block, metric: metric) } label: {
                                     BlockSummary(block: block, metric: metric)

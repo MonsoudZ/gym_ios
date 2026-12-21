@@ -53,6 +53,17 @@ enum SetupBackup {
         for (from, to) in plan.renamed {
             exercises.first { $0.name == from }?.name = to
         }
+        // Exercises the file does not name (made on this phone, or added to the library since)
+        // follow the restored units and rep style as if the lifter had picked them; the file's
+        // own exercises are then written with exactly the values it holds.
+        if let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first {
+            if settings.usesMetric != metric {
+                Seeder.applyUnits(metric: metric, context: context)
+            }
+            if let style = RepStyle(rawValue: snapshot.settings.repStyle), style != settings.repStyle {
+                Seeder.applyRepStyle(from: settings.repStyle, to: style, context: context)
+            }
+        }
         for setup in snapshot.exercises {
             let exercise: Exercise
             if let existing = exercises.first(where: { $0.name == setup.name }) {
