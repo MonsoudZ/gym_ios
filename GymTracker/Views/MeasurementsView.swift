@@ -44,7 +44,7 @@ struct MeasurementsView: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .font(.body.monospacedDigit())
-                            .frame(width: 80)
+                            .fieldWidth(80)
                             .focused($focused, equals: site)
                             .accessibilityLabel("\(site.label) in \(metric ? "centimetres" : "inches")")
                         Text(unit).foregroundStyle(.secondary)
@@ -52,7 +52,7 @@ struct MeasurementsView: View {
                 }
                 if let pendingDay {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("The measurements typed for \(day.formatted(.dateTime.day().month(.abbreviated))) are not saved. Save them before going to \(pendingDay.formatted(.dateTime.day().month(.abbreviated)))?")
+                        Text("The measurements typed for \(Dates.day(day)) are not saved. Save them before going to \(Dates.day(pendingDay))?")
                             .font(.subheadline)
                         HStack {
                             Button("Save") {
@@ -116,7 +116,7 @@ struct MeasurementsView: View {
                             requestDay(date)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(date, format: .dateTime.day().month(.abbreviated).year())
+                                Text(Dates.day(date))
                                 Text(summary(for: date)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }

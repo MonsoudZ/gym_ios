@@ -166,7 +166,7 @@ struct ExerciseDetailView: View {
                     sessionLink(for: result.sessionID) {
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text(result.date, format: .dateTime.day().month().year())
+                                Text(Dates.day(result.date))
                                 Spacer()
                                 if let note = annotations[result.date] {
                                     VerdictBadge(verdict: note.verdict)
@@ -196,7 +196,7 @@ struct ExerciseDetailView: View {
                     Spacer()
                     Text(value).bold().monospacedDigit()
                 }
-                Text("\(record.setLabel(metric: metric)) · \(record.date.formatted(.dateTime.day().month().year()))")
+                Text("\(record.setLabel(metric: metric)) · \(Dates.day(record.date))")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 if let comparison {
                     Text(comparison).font(.caption.monospacedDigit()).foregroundStyle(.secondary)

@@ -348,6 +348,23 @@ final class PlanServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testUndoingAnAdjustmentRestoresTheTotalAndTheCheckDate() throws {
+        let context = try makeContext()
+        let settings = UserSettings()
+        context.insert(settings)
+        settings.applyAdjustment(Adjustment(kcal: -100, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(5, hour: 9))
+        let mistaken = settings.applyAdjustment(Adjustment(kcal: -150, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(12, hour: 9))
+        context.saveOrLog()
+
+        settings.undoAdjustment(mistaken, previousDate: october(5, hour: 9), in: context)
+        context.saveOrLog()
+
+        XCTAssertEqual(settings.cumulativeAdjustmentKcal, -100)
+        XCTAssertEqual(settings.lastAdjustmentDate, october(5, hour: 9), "so the same check is due again")
+        XCTAssertEqual(try context.fetch(FetchDescriptor<AdjustmentEntry>()).map(\.kcal), [-100])
+    }
+
+    @MainActor
     func testFreshSettingsNeedOnboardingAndSeededOnesDoToo() throws {
         let context = try makeContext()
         Seeder.prepare(context: context)

@@ -151,9 +151,7 @@ struct SaveMealView: View {
     }
 
     private static func dayLabel(_ day: Date) -> String {
-        if Calendar.current.isDateInToday(day) { return "Today" }
-        if Calendar.current.isDateInYesterday(day) { return "Yesterday" }
-        return day.formatted(.dateTime.weekday(.wide).day().month())
+        Dates.relativeDay(day)
     }
 
     private func binding(for entry: IntakeEntry) -> Binding<Bool> {

@@ -37,4 +37,12 @@ extension UserSettings {
         context.insert(entry)
         return entry
     }
+
+    /// Takes back a weekly check applied by mistake: the running total and the check date return
+    /// to what they were, and the entry goes, so the same check is offered again.
+    func undoAdjustment(_ entry: AdjustmentEntry, previousDate: Date?, in context: ModelContext) {
+        cumulativeAdjustmentKcal -= Double(entry.kcal)
+        lastAdjustmentDate = previousDate
+        context.delete(entry)
+    }
 }

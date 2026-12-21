@@ -55,7 +55,7 @@ struct NutritionImportView: View {
             LabeledContent("Contents", value: "\(parsed.kind.rawValue) · \(fileName)")
             LabeledContent("Entries", value: "\(parsed.count)")
             if let range = parsed.dateRange {
-                LabeledContent("Dates", value: "\(range.lowerBound.formatted(date: .abbreviated, time: .omitted)) – \(range.upperBound.formatted(date: .abbreviated, time: .omitted))")
+                LabeledContent("Dates", value: Dates.range(range.lowerBound, range.upperBound))
             }
             if alreadyPresent > 0 {
                 LabeledContent("Already here", value: "\(alreadyPresent)")

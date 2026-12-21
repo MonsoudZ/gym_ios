@@ -269,7 +269,7 @@ struct LogFoodView: View {
                         TextField("1", text: $quantityText)
                             .keyboardType(.numbersAndPunctuation)
                             .multilineTextAlignment(.trailing)
-                            .frame(width: 70)
+                            .fieldWidth(70)
                             .font(.body.monospacedDigit())
                             .focused($quantityFocused)
                             .accessibilityLabel("Quantity")

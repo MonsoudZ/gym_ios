@@ -64,3 +64,17 @@ extension View {
         }
     }
 }
+
+/// A number field's width that grows with Dynamic Type, so "185.5" still fits at the larger
+/// text sizes, capped so the label beside it keeps some room.
+private struct FieldWidth: ViewModifier {
+    @ScaledMetric private var width: CGFloat
+
+    init(_ base: CGFloat) { _width = ScaledMetric(wrappedValue: base, relativeTo: .body) }
+
+    func body(content: Content) -> some View { content.frame(width: min(width, 200)) }
+}
+
+extension View {
+    func fieldWidth(_ base: CGFloat) -> some View { modifier(FieldWidth(base)) }
+}

@@ -42,7 +42,7 @@ struct BlockReviewView: View {
             Section {
                 BlockSummary(block: block, metric: metric)
             } footer: {
-                Text("\(block.start.formatted(.dateTime.day().month(.abbreviated))) – \(block.end.formatted(.dateTime.day().month(.abbreviated).year()))")
+                Text(Dates.range(block.start, block.end))
             }
 
             if !block.lifts.isEmpty {

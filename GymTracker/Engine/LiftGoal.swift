@@ -59,12 +59,12 @@ nonisolated struct GoalStatus: Hashable, Sendable {
     func text(formatWeight: (Double) -> String) -> String {
         switch outcome {
         case .met(let date):
-            return "Reached on \(date.formatted(.dateTime.day().month(.abbreviated).year())). Set the next one."
+            return "Reached on \(Dates.withYear(date)). Set the next one."
         case .onTrack(let weeks, _) where weeks <= 0:
             return "Your estimated 1RM is already there. The next heavy session is the test."
         case .onTrack(let weeks, let date):
             let rate = ratePerWeek.map { " (\(Units.signed($0, formatWeight))/week)" } ?? ""
-            let when = weeks < 1.5 ? "within a couple of weeks" : "in about \(Int(weeks.rounded())) weeks, around \(date.formatted(.dateTime.day().month(.abbreviated)))"
+            let when = weeks < 1.5 ? "within a couple of weeks" : "in about \(Int(weeks.rounded())) weeks, around \(Dates.day(date))"
             return "At your last 12 weeks' rate\(rate), \(when). Gains slow as you get stronger, so read it as a best case."
         case .notClimbing:
             return "Estimated 1RM isn't climbing over the last 12 weeks, so there is no date to project. Stalls are handled on the Today tab."

@@ -13,6 +13,8 @@ struct NutritionView: View {
     @State private var showAddFood = false
     @State private var showSaveMeal = false
     @State private var weightText = ""
+    /// The weekly check applied in this visit, so a mistaken tap can be taken back.
+    @State private var justApplied: (entry: AdjustmentEntry, previousDate: Date?)?
     @FocusState private var weightFieldFocused: Bool
     /// The day the food list and the weigh-in field refer to. Today by default; the arrows
     /// step back so a forgotten dinner or weigh-in can be put on the day it belongs to.
@@ -29,9 +31,7 @@ struct NutritionView: View {
     private var today: Date { calendar.startOfDay(for: .now) }
     private var showingToday: Bool { shownDay == today }
     private var shownDayLabel: String {
-        if showingToday { return "Today" }
-        if calendar.isDateInYesterday(shownDay) { return "Yesterday" }
-        return shownDay.formatted(.dateTime.weekday(.wide).day().month())
+        Dates.relativeDay(shownDay)
     }
     private var shownWeight: BodyweightEntry? { weights.first { $0.date == shownDay } }
 
@@ -119,15 +119,33 @@ struct NutritionView: View {
 
     /// The week's calorie decision (DESIGN.md §3.3), at the top of the tab while it waits.
     @ViewBuilder private func weeklyCheckSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
-        if let adj = snap.suggestedAdjustment {
+        if let applied = justApplied, applied.entry.modelContext != nil, calendar.isDateInToday(applied.entry.date) {
+            Section {
+                HStack {
+                    Text(applied.entry.kcal == 0
+                         ? "Calories held for the week."
+                         : "Applied \(Units.signed(Double(applied.entry.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day.")
+                    Spacer()
+                    Button("Undo") {
+                        settings.undoAdjustment(applied.entry, previousDate: applied.previousDate, in: context)
+                        context.saveOrLog()
+                        justApplied = nil
+                    }
+                }
+            } header: {
+                Text("Weekly check")
+            }
+        } else if let adj = snap.suggestedAdjustment {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(adj.kcal == 0 ? "Hold calories" : "\(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day")
                         .font(.headline)
                     if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
                     Button("Apply and start next week") {
-                        settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
+                        let previousDate = settings.lastAdjustmentDate
+                        let entry = settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
                         context.saveOrLog()
+                        justApplied = (entry, previousDate)
                     }
                     .buttonStyle(.borderedProminent)
                 }
@@ -164,7 +182,7 @@ struct NutritionView: View {
             ForEach(recent, id: \.persistentModelID) { entry in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text(entry.date, format: .dateTime.day().month())
+                        Text(Dates.day(entry.date))
                         Spacer()
                         Text(entry.kcal == 0 ? "Held" : "\(Units.signed(Double(entry.kcal)) { Units.number($0, maxFraction: 0) }) kcal")
                             .monospacedDigit()
@@ -228,7 +246,7 @@ struct NutritionView: View {
                 .frame(height: 200)
                 .accessibilityLabel("Bodyweight chart")
                 .accessibilityValue(snap.trend.first.map { first in
-                    "\(snap.raw.count) weigh-ins. Trend from \(Units.weight(first.value, metric: settings.usesMetric)) on \(first.date.formatted(.dateTime.day().month(.wide))) to \(Units.weight(snap.latestWeightKg, metric: settings.usesMetric))"
+                    "\(snap.raw.count) weigh-ins. Trend from \(Units.weight(first.value, metric: settings.usesMetric)) on \(Dates.day(first.date)) to \(Units.weight(snap.latestWeightKg, metric: settings.usesMetric))"
                 } ?? "")
                 LabeledContent("Trend weight") { Text(Units.weight(snap.latestWeightKg, metric: settings.usesMetric)).monospacedDigit() }
                 NavigationLink(value: WeighInList.Destination.list) {
@@ -336,115 +354,5 @@ struct NutritionView: View {
         context.saveOrLog()
         LogReminders.refresh(context: context)
         weightText = ""
-    }
-}
-
-/// Every weigh-in, newest first. Swipe to delete; tap one to bring its day up on the Nutrition
-/// tab with the value in the field, ready to retype.
-struct WeighInList: View {
-    enum Destination: Hashable { case list }
-
-    @Binding var shownDay: Date
-    @Binding var weightText: String
-
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-    @Query(sort: \BodyweightEntry.date, order: .reverse) private var weights: [BodyweightEntry]
-    @Query private var settingsList: [UserSettings]
-    private var metric: Bool { settingsList.first?.usesMetric ?? false }
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(weights, id: \.persistentModelID) { entry in
-                    Button {
-                        shownDay = entry.date
-                        weightText = Units.number(Units.display(entry.kg, metric: metric))
-                        dismiss()
-                    } label: {
-                        HStack {
-                            Text(entry.date, format: .dateTime.weekday(.abbreviated).day().month().year())
-                            Spacer()
-                            if entry.fromHealth {
-                                Image(systemName: "heart").foregroundStyle(.secondary).accessibilityLabel("From Health")
-                            }
-                            Text(Units.weight(entry.kg, metric: metric)).monospacedDigit()
-                        }
-                    }
-                    .foregroundStyle(.primary)
-                }
-                .onDelete { offsets in
-                    for index in offsets {
-                        let entry = weights[index]
-                        // Health would fill the day straight back in; remember that it was dismissed.
-                        if entry.fromHealth, let settings = settingsList.first, !settings.dismissedHealthWeighInDays.contains(entry.date) {
-                            settings.dismissedHealthWeighInDays.append(entry.date)
-                        }
-                        context.delete(entry)
-                    }
-                    context.saveOrLog()
-                    LogReminders.refresh(context: context)
-                }
-            } footer: {
-                Text("Tap a weigh-in to correct it, swipe to delete it. The trend and expenditure estimate update. A deleted Health weigh-in is not filled in again.")
-            }
-        }
-        .navigationTitle("Weigh-ins")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct AddIntakeView: View {
-    var logDate: Date = .now
-    @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
-
-    @State private var name = ""
-    @State private var kcal: Double?
-    @State private var protein: Double?
-    @State private var carbs: Double?
-    @State private var fat: Double?
-    @State private var fibre: Double?
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                TextField("Name", text: $name)
-                numberField("Calories", $kcal, unit: "kcal")
-                numberField("Protein", $protein, unit: "g")
-                numberField("Carbs", $carbs, unit: "g")
-                numberField("Fat", $fat, unit: "g")
-                numberField("Fibre", $fibre, unit: "g")
-            }
-            .navigationTitle("Add food")
-            .numberPadDoneButton()
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }.disabled(kcal == nil && protein == nil && carbs == nil && fat == nil)
-                }
-            }
-        }
-    }
-
-    private func numberField(_ label: String, _ value: Binding<Double?>, unit: String) -> some View {
-        HStack {
-            Text(label)
-            Spacer()
-            TextField("0", value: value, format: .number)
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
-            Text(unit).foregroundStyle(.secondary)
-        }
-    }
-
-    private func save() {
-        let p = protein ?? 0, c = carbs ?? 0, f = fat ?? 0
-        let energy = kcal ?? (4 * p + 4 * c + 9 * f)
-        context.insert(IntakeEntry(date: IntakeEntry.timestamp(for: logDate), name: name.isEmpty ? "Food" : name,
-                                   kcal: energy, protein: p, carbs: c, fat: f, fibre: fibre ?? 0))
-        context.saveOrLog()
-        LogReminders.refresh(context: context)
-        dismiss()
     }
 }

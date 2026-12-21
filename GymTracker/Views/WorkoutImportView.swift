@@ -74,7 +74,7 @@ struct WorkoutImportView: View {
             LabeledContent("Workouts", value: "\(parsed.workouts.count)")
             LabeledContent("Sets", value: "\(parsed.setCount)")
             if let range = parsed.dateRange {
-                LabeledContent("Dates", value: "\(range.lowerBound.formatted(date: .abbreviated, time: .omitted)) – \(range.upperBound.formatted(date: .abbreviated, time: .omitted))")
+                LabeledContent("Dates", value: Dates.range(range.lowerBound, range.upperBound))
             }
             if alreadyImported > 0 {
                 LabeledContent("Already imported", value: "\(alreadyImported)")

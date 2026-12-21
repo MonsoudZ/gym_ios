@@ -413,6 +413,9 @@ heuristic, not a measured threshold, so the app states the two changes and draws
 - Expenditure: current estimate, confidence, and how it has moved. A "Past checks" row
   unfolds the last six applied adjustments with the trend-vs-goal that drove each one and
   the running total after it.
+- Weekly check: when one is due it sits at the top of the tab, with one Apply button. An
+  applied check can be undone the same day; the total and the check date go back, so the
+  same check is offered again.
 
 - Notes: an exercise carries the lifter's own note (setup, cues), shown under it during a
   workout and on its guide; a session carries a note, editable during and after. Strong's

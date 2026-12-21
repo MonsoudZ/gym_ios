@@ -43,7 +43,7 @@ struct LiftGoalEditor: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .font(.body.monospacedDigit())
-                            .frame(width: 100)
+                            .fieldWidth(100)
                         Text(metric ? "kg" : "lb").foregroundStyle(.secondary)
                     }
                     Stepper(value: $reps, in: LiftGoal.repsRange) {

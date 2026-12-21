@@ -71,7 +71,7 @@ struct NewFoodView: View {
                     HStack {
                         TextField("1 piece is called (e.g. slice, egg)", text: $pieceName)
                         TextField("g", value: $pieceGrams, format: .number)
-                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 70)
+                            .keyboardType(.decimalPad).multilineTextAlignment(.trailing).fieldWidth(70)
                             .accessibilityLabel("Piece weight in grams")
                     }
                 } header: {
@@ -96,7 +96,7 @@ struct NewFoodView: View {
             Text(label)
             Spacer()
             TextField("0", value: value, format: .number)
-                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).frame(width: 90)
+                .keyboardType(.decimalPad).multilineTextAlignment(.trailing).fieldWidth(90)
                 .accessibilityLabel(label)
             Text(unit).foregroundStyle(.secondary)
         }
