@@ -30,6 +30,17 @@ enum ReviewService {
                                       asOf: asOf)
     }
 
+    /// The last twelve weeks (BlockReview): every lift's e1RM at both ends, trend bodyweight and waist.
+    static func block(settings: UserSettings, programs: [Program], exercises: [Exercise], completed: [WorkoutSession],
+                      weights: [BodyweightEntry], waist: [MeasurementEntry], asOf: Date = .now) -> BlockReview? {
+        BlockReview.compute(sessionDates: completed.map(\.date),
+                            weeklyTarget: settings.weeklyTarget(in: programs),
+                            lifts: exercises.map { (name: $0.name, e1RM: e1RMPoints($0.sessionResults())) },
+                            weights: weights.map { DatedValue(date: $0.date, value: $0.kg) },
+                            waist: waist.filter { $0.siteRaw == MeasurementSite.waist.rawValue }.map { DatedValue(date: $0.date, value: $0.cm) },
+                            asOf: asOf)
+    }
+
     /// Best e1RM per session, oldest first.
     static func e1RMPoints(_ history: [SessionResult]) -> [DatedValue] {
         history.compactMap { result in OneRepMax.best(from: result.sets).map { DatedValue(date: result.date, value: $0) } }

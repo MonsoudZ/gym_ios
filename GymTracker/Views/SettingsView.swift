@@ -273,10 +273,11 @@ private struct SettingsForm: View {
                 Button("Export to CSV", systemImage: "square.and.arrow.up") { export() }
                 NavigationLink("Import from Strong or Hevy") { WorkoutImportView() }
                 NavigationLink("Import weigh-ins, food or measurements") { NutritionImportView() }
+                NavigationLink("Restore programs, goals and settings") { SetupRestoreView() }
             } header: {
                 Text("Data")
             } footer: {
-                Text("Export writes workouts, weigh-ins, food, measurements, readiness and weekly checks as CSV files. The workouts, weigh-in, food and measurement files import back into this app, so the export is also a backup.")
+                Text("Export writes workouts, weigh-ins, food, measurements, readiness and weekly checks as CSV files, and your programs, exercise settings, lift goals and Settings as setup.json. All but readiness and weekly checks restore into this app, so the export is also a backup.")
             }
 
             Section {
@@ -295,7 +296,7 @@ private struct SettingsForm: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Once a week, when the app opens, the export is saved to Files → On My iPhone → GymTracker → Backups, keeping the last \(BackupSchedule.keep). That folder is included in your iPhone's iCloud or computer backup, so a lost phone costs at most a week. To restore, import the files from Settings → Data.")
+                Text("Once a week, when the app opens, the export is saved to Files → On My iPhone → GymTracker → Backups, keeping the last \(BackupSchedule.keep). That folder is included in your iPhone's iCloud or computer backup, so a lost phone costs at most a week. To restore on a new phone: Restore programs, goals and settings from setup.json first, then import workouts.csv and the other files.")
             }
             .onAppear { lastBackup = AutoBackup.lastBackup }
         }

@@ -2,7 +2,8 @@ import Foundation
 import SwiftData
 
 /// Everything the app stores, as CSV files the lifter can keep, open in a spreadsheet, or bring
-/// back (DESIGN.md §6: "Export to CSV from day one").
+/// back (DESIGN.md §6: "Export to CSV from day one"), and `setup.json` (SetupSnapshot) for the
+/// programs and settings a table cannot hold.
 ///
 /// `workouts.csv` is written in Hevy's column layout with ISO 8601 times and kilograms, so the
 /// app's own importer (Settings → Import from Strong or Hevy) reads it back on a new phone with
@@ -90,7 +91,7 @@ enum CSVExport {
 
     /// Writes every file into a fresh folder and returns their URLs: by default one in the
     /// temporary directory, ready for the share sheet; the automatic backup passes its own.
-    /// Empty tables are left out.
+    /// Empty tables are left out, and with them all empty, so is `setup.json`.
     static func writeFiles(context: ModelContext, now: Date = .now, into destination: URL? = nil) throws -> [URL] {
         let stamp = now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
         let folder = destination
@@ -117,6 +118,13 @@ enum CSVExport {
         for table in tables where table.rows > 0 {
             let url = folder.appending(path: table.name)
             try table.text.write(to: url, atomically: true, encoding: .utf8)
+            urls.append(url)
+        }
+        // Programs, exercise settings, goals and Settings, which no table holds. Only beside
+        // history: on its own it would turn a fresh install's defaults into a backup.
+        if !urls.isEmpty, let setup = try SetupBackup.snapshot(context: context, now: now) {
+            let url = folder.appending(path: SetupSnapshot.fileName)
+            try setup.encoded().write(to: url, options: .atomic)
             urls.append(url)
         }
         return urls

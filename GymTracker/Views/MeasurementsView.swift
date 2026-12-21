@@ -10,6 +10,10 @@ struct MeasurementsView: View {
     @State private var day = Calendar.current.startOfDay(for: .now)
     /// What is typed for `day`, in the lifter's unit.
     @State private var values: [MeasurementSite: Double] = [:]
+    /// What `day` held when it was loaded or saved, to tell whether anything typed is unsaved.
+    @State private var loadedValues: [MeasurementSite: Double] = [:]
+    /// A day asked for while typed values were unsaved; the dialog asks what to do with them.
+    @State private var pendingDay: Date?
     @State private var chartSite: MeasurementSite = .waist
     @State private var savedNote: String?
     @FocusState private var focused: MeasurementSite?
@@ -26,7 +30,7 @@ struct MeasurementsView: View {
         let shownSite = measured.contains(chartSite) ? chartSite : (measured.first ?? chartSite)
         List {
             Section {
-                DatePicker("Day", selection: $day, in: ...Date.now, displayedComponents: .date)
+                DatePicker("Day", selection: Binding(get: { day }, set: { requestDay($0) }), in: ...Date.now, displayedComponents: .date)
                 ForEach(MeasurementSite.allCases) { site in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
@@ -88,7 +92,7 @@ struct MeasurementsView: View {
                     let days = Array(Set(entries.map(\.date))).sorted(by: >)
                     ForEach(days, id: \.self) { date in
                         Button {
-                            day = date
+                            requestDay(date)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(date, format: .dateTime.day().month(.abbreviated).year())
@@ -113,6 +117,41 @@ struct MeasurementsView: View {
         }
         .onAppear { load() }
         .onChange(of: day) { _, _ in load() }
+        .confirmationDialog("Save the measurements you typed?",
+                            isPresented: Binding(get: { pendingDay != nil }, set: { if !$0 { pendingDay = nil } }),
+                            titleVisibility: .visible) {
+            Button("Save") {
+                save()
+                switchToPending()
+            }
+            Button("Discard", role: .destructive) { switchToPending() }
+        } message: {
+            Text("They are for \(day.formatted(.dateTime.day().month(.abbreviated))) and have not been saved yet.")
+        }
+    }
+
+    /// Moves to `date`, first asking about typed values that are not saved. The focused field
+    /// hands its value over when editing ends, so editing is ended and the check runs a turn later.
+    private func requestDay(_ date: Date) {
+        focused = nil
+        DispatchQueue.main.async {
+            guard !Calendar.current.isDate(date, inSameDayAs: day) else { return }
+            if normalized(values) != normalized(loadedValues) {
+                pendingDay = date
+            } else {
+                day = date
+            }
+        }
+    }
+
+    private func switchToPending() {
+        if let pendingDay { day = pendingDay }
+        pendingDay = nil
+    }
+
+    /// A cleared field and one never filled read the same.
+    private func normalized(_ values: [MeasurementSite: Double]) -> [MeasurementSite: Double] {
+        values.filter { $0.value > 0 }
     }
 
     private func entriesOn(_ date: Date) -> [MeasurementEntry] {
@@ -134,6 +173,7 @@ struct MeasurementsView: View {
             if let site = entry.site { loaded[site] = Units.displayLength(entry.cm, metric: metric) }
         }
         values = loaded
+        loadedValues = loaded
         savedNote = nil
     }
 
@@ -154,6 +194,7 @@ struct MeasurementsView: View {
             }
         }
         context.saveOrLog()
+        loadedValues = values
         var parts: [String] = []
         if saved > 0 { parts.append("Saved \(saved) measurement\(saved == 1 ? "" : "s")") }
         if removed > 0 { parts.append("\(saved > 0 ? "removed" : "Removed") \(removed)") }

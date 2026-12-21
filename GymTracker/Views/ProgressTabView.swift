@@ -11,6 +11,7 @@ struct ProgressTabView: View {
     /// The nutrition snapshot's window, as on the Today tab, so the targets the review checks
     /// protein against are the ones shown there.
     @Query private var intake: [IntakeEntry]
+    @Query(sort: \MeasurementEntry.date) private var measurements: [MeasurementEntry]
     @Environment(\.switchTab) private var switchTab
 
     init() {
@@ -36,6 +37,16 @@ struct ProgressTabView: View {
                             }
                         } header: {
                             Text("This week")
+                        }
+                        if let block = ReviewService.block(settings: settings, programs: programs, exercises: exercises,
+                                                           completed: completed, weights: weights, waist: measurements) {
+                            Section {
+                                NavigationLink { BlockReviewView(block: block, metric: metric) } label: {
+                                    BlockSummary(block: block, metric: metric)
+                                }
+                            } header: {
+                                Text("Last 12 weeks")
+                            }
                         }
                     }
                     Section {

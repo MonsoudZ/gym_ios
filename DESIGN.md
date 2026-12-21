@@ -358,6 +358,19 @@ heuristic, not a measured threshold, so the app states the two changes and draws
   outside ±0.15%/week of the goal (§3.3's hold band); stalled lifts. With none of them it says what
   went well. The review changes no prescription or target: it reads what the engines decided.
 
+**Last 12 weeks** (`BlockReview`, under the weekly review on the Progress tab)
+
+- The question a week is too short to answer: is the training working. Shown once training
+  reaches back to the block's first four weeks.
+- Each lift trained at both ends: its best e1RM in the first four weeks against its best in the
+  last four, about two months apart, so one good or bad day at either end does not decide it. A
+  change under 2% either way is level. *Design note: the 2% band is a choice, set above
+  day-to-day e1RM noise and well below what 12 weeks of working training shows.*
+- Beside them, workouts per week against the target, trend bodyweight at the first and last
+  weigh-in of the block, and waist at its first reading in the first four weeks and last in the
+  last four. As in §3.6 the app states the changes side by side and draws no verdict from them.
+- Leads with "Stronger on 4 of 6 lifts".
+
 **Lift goals** (`LiftGoal`, `GoalProjection`)
 
 - A goal is a set the lifter wants to do ("100 kg × 5"), set from a lift's Progress screen. It is
@@ -462,7 +475,7 @@ correction fixes everything downstream.
 - HealthKit, each opt-in in Settings: read HRV and resting heart rate, sleep and bodyweight;
   write finished workouts as strength training (deleted with the session).
 - No server. No account. Export to CSV from Settings → Data: workouts, weigh-ins, food,
-  readiness and weekly checks as separate files, handed to the share sheet. The workouts file
+  measurements, readiness and weekly checks as separate files, handed to the share sheet. The workouts file
   uses Hevy's column layout with ISO 8601 times and kilograms, so the app's own importer reads
   it back on a new phone with every set, warm-up flag, RPE and note; brought back onto the same
   phone it adds nothing (a workout with the same start time and name is the same workout).
@@ -473,8 +486,17 @@ correction fixes everything downstream.
   backup is seven or more days old, the same CSV files are written to Documents/Backups/<date>,
   which the Files app shows under On My iPhone → GymTracker, and the oldest past eight are
   removed. Documents is part of the phone's iCloud or computer backup, so losing the phone costs
-  at most a week. Settings shows the last backup and can run one now. Lift goals and settings are
-  not in the files.
+  at most a week. Settings shows the last backup and can run one now.
+- Setup (`SetupSnapshot`, `SetupBackup`): beside the tables, the export and the backup write
+  `setup.json` with what no table holds: programs, each exercise's settings, note and goal, the
+  active program, and Settings, including the nutrition engine's running adjustment so the
+  calorie target carries on. Health and reminder switches are left out, since turning them on
+  asks the phone for permission. Settings → Data → Restore programs, goals and settings reads it,
+  says what it will change, and asks before writing. Exercises and programs are matched by name;
+  a library lift renamed on the old phone is matched by its library entry and renamed rather than
+  added twice. A program's days are replaced, keeping the rows of days with the same name so the
+  rotation carries on. Nothing the file does not name is deleted, and history is not touched.
+  On a new phone, setup.json goes first, then workouts.csv, so lifts made by hand match by name.
 
 ---
 
