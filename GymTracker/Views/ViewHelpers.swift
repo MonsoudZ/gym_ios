@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// A file the lifter picked in Files, read inside its security scope.
 enum PickedFile {
@@ -39,6 +40,20 @@ extension Binding where Value == Bool {
 }
 
 extension View {
+    /// A Done button above the number pad, which has no return key, and a drag on the list that
+    /// puts the keyboard away. For screens whose number fields have no keyboard toolbar of their own.
+    func numberPadDoneButton() -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+    }
+
     /// An alert with an OK button, shown while `message` is set.
     func errorAlert(_ title: String, message: Binding<String?>) -> some View {
         alert(title, isPresented: Binding(isPresent: message)) {

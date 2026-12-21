@@ -109,7 +109,13 @@ struct WorkoutView: View {
         .confirmationDialog("\(setsMissingRPE) logged set\(setsMissingRPE == 1 ? " has" : "s have") no RPE. Without it a set counts as RPE 10 and cannot progress the lift.",
                             isPresented: $confirmMissingRPE, titleVisibility: .visible) {
             Button("Go back and add RPE", role: .cancel) {}
-            Button("Finish anyway") { requestFinish(ignoringMissingRPE: true) }
+            // Finishes here rather than opening the partial-sets question next: a second dialog
+            // asked for while this one is closing is often dropped, and the tap did nothing.
+            Button("Finish anyway") { finish() }
+        } message: {
+            if session.loggedSetCount < session.sets.count {
+                Text("\(session.loggedSetCount) of \(session.sets.count) sets are logged; sets without reps will be removed.")
+            }
         }
         .confirmationDialog("Finish with \(session.loggedSetCount) of \(session.sets.count) sets logged?",
                             isPresented: $confirmPartialFinish, titleVisibility: .visible) {
@@ -188,11 +194,11 @@ struct WorkoutView: View {
         session.sets.filter { !$0.isWarmup && $0.reps > 0 && $0.rpe == nil }.count
     }
 
-    private func requestFinish(ignoringMissingRPE: Bool = false) {
+    private func requestFinish() {
         let logged = session.loggedSetCount
         if logged == 0 {
             confirmDiscard = true
-        } else if setsMissingRPE > 0, !ignoringMissingRPE {
+        } else if setsMissingRPE > 0 {
             confirmMissingRPE = true
         } else if logged < session.sets.count {
             confirmPartialFinish = true

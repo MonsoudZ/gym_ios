@@ -75,6 +75,7 @@ struct LiftGoalEditor: View {
                 }
             }
             .navigationTitle(exercise.goal == nil ? "Set a goal" : "Change goal")
+            .numberPadDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -226,7 +226,9 @@ struct SetRow: View {
                 }
             }
             .frame(width: 30, height: 30)
-            .contentShape(Circle())
+            // Drawn at 30 pt, hit at 44: it is tapped mid-set, often with chalky or sweaty hands.
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isDone && !canComplete)
@@ -270,7 +272,7 @@ private struct StepField<Content: View>: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.footnote.weight(.semibold))
-                .frame(width: 28, height: 34)
+                .frame(width: 30, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

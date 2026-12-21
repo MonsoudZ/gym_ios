@@ -135,7 +135,9 @@ struct SaveMealView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    // Saving under a name already used replaces that meal; say so on the button.
+                    let replaces = meals.contains { $0.name.caseInsensitiveCompare(name.trimmingCharacters(in: .whitespaces)) == .orderedSame }
+                    Button(replaces ? "Replace" : "Save") { save() }
                         .disabled(chosen.isEmpty || name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }

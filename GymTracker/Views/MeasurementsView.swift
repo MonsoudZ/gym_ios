@@ -100,6 +100,7 @@ struct MeasurementsView: View {
                         .chartYScale(domain: .automatic(includesZero: false))
                         .frame(height: 180)
                         .accessibilityLabel("\(shownSite.label) over time")
+                        .accessibilityValue("\(series.count) readings, from \(Units.length(series[0].value, metric: metric)) to \(Units.length(series[series.count - 1].value, metric: metric))")
                     }
                     if let change = MeasurementTrend.change(series) {
                         MeasurementChangeRow(site: shownSite, change: change, metric: metric)
@@ -120,7 +121,8 @@ struct MeasurementsView: View {
                             }
                         }
                         .foregroundStyle(.primary)
-                        .swipeActions {
+                        // No full swipe: the row is every site measured that day.
+                        .swipeActions(allowsFullSwipe: false) {
                             Button("Delete", role: .destructive) { delete(date) }
                         }
                     }

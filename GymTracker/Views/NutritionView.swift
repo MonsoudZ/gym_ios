@@ -40,14 +40,17 @@ struct NutritionView: View {
             List {
                 if let settings {
                     let snap = NutritionService.snapshot(settings: settings, weights: weights, intake: intake)
+                    // The weekly decision first when one is due, then what is used every day.
+                    weeklyCheckSection(snap, settings: settings)
                     targetSection(snap, settings: settings)
-                    expenditureSection(snap, settings: settings)
-                    bodyweightSection(snap, settings: settings)
-                    measurementsSection(snap, settings: settings)
                     daySection
+                    bodyweightSection(snap, settings: settings)
+                    expenditureSection(snap, settings: settings)
+                    measurementsSection(snap, settings: settings)
                 }
             }
             .navigationTitle("Nutrition")
+            .numberPadDoneButton()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add food", systemImage: "plus") { showAddFood = true }
@@ -114,6 +117,27 @@ struct NutritionView: View {
         }
     }
 
+    /// The week's calorie decision (DESIGN.md §3.3), at the top of the tab while it waits.
+    @ViewBuilder private func weeklyCheckSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
+        if let adj = snap.suggestedAdjustment {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(adj.kcal == 0 ? "Hold calories" : "\(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day")
+                        .font(.headline)
+                    if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+                    Button("Apply and start next week") {
+                        settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
+                        context.saveOrLog()
+                    }
+                    .buttonStyle(.borderedProminent)
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Weekly check")
+            }
+        }
+    }
+
     @ViewBuilder private func expenditureSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
         Section("Expenditure") {
             if let est = snap.estimate {
@@ -126,18 +150,6 @@ struct NutritionView: View {
             }
             if let rate = snap.trendRatePercentPerWeek {
                 LabeledContent("Trend rate") { Text("\(Units.percent(rate))/week vs goal \(Units.percent(settings.goalRatePercentPerWeek))").monospacedDigit() }
-            }
-            if let adj = snap.suggestedAdjustment {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(adj.kcal == 0 ? "Weekly check: hold calories." : "Weekly check: \(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }) kcal/day.")
-                        .font(.headline)
-                    if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
-                    Button("Apply and start next week") {
-                        settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
-                        context.saveOrLog()
-                    }
-                    .buttonStyle(.bordered)
-                }
             }
             if !adjustments.isEmpty {
                 adjustmentHistory(settings: settings)
@@ -214,7 +226,10 @@ struct NutritionView: View {
                 }
                 .chartYScale(domain: .automatic(includesZero: false))
                 .frame(height: 200)
-                .accessibilityLabel("Bodyweight chart: trend \(Units.weight(snap.latestWeightKg, metric: settings.usesMetric)) over \(snap.raw.count) weigh-ins")
+                .accessibilityLabel("Bodyweight chart")
+                .accessibilityValue(snap.trend.first.map { first in
+                    "\(snap.raw.count) weigh-ins. Trend from \(Units.weight(first.value, metric: settings.usesMetric)) on \(first.date.formatted(.dateTime.day().month(.wide))) to \(Units.weight(snap.latestWeightKg, metric: settings.usesMetric))"
+                } ?? "")
                 LabeledContent("Trend weight") { Text(Units.weight(snap.latestWeightKg, metric: settings.usesMetric)).monospacedDigit() }
                 NavigationLink(value: WeighInList.Destination.list) {
                     Label("All weigh-ins (\(weights.count))", systemImage: "list.bullet")
@@ -229,7 +244,7 @@ struct NutritionView: View {
             Text("Bodyweight")
         } footer: {
             if !showingToday {
-                Text("Use the arrows under Food to pick the day a weigh-in belongs to.")
+                Text("The day picked under Food is the day this weigh-in is for.")
             }
         }
     }
@@ -310,7 +325,8 @@ struct NutritionView: View {
 
     private func logWeight(metric: Bool) {
         guard let value = Double(weightText.replacingOccurrences(of: ",", with: ".")) else { return }
-        let kg = metric ? value : value / Units.lbPerKg
+        weightFieldFocused = false
+        let kg = Units.kg(fromDisplay: value, metric: metric)
         if let existing = shownWeight {
             existing.kg = kg
             existing.fromHealth = false   // typed over: Health no longer updates this day
@@ -401,6 +417,7 @@ struct AddIntakeView: View {
                 numberField("Fibre", $fibre, unit: "g")
             }
             .navigationTitle("Add food")
+            .numberPadDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

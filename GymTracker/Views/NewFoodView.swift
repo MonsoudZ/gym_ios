@@ -81,6 +81,7 @@ struct NewFoodView: View {
                 }
             }
             .navigationTitle(editing == nil ? "New food" : "Edit food")
+            .numberPadDoneButton()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

@@ -88,42 +88,6 @@ private struct SettingsForm: View {
             }
 
             Section {
-                // The exercises follow the lifter's pick here, in the setter, not in an onChange:
-                // a restore also changes the setting, and must not have its exercises re-mapped.
-                Picker("Units", selection: Binding(get: { settings.usesMetric }, set: { metric in
-                    guard metric != settings.usesMetric else { return }
-                    settings.usesMetric = metric
-                    Seeder.applyUnits(metric: metric, context: context)
-                })) {
-                    Text("Pounds, feet and inches").tag(false)
-                    Text("Kilograms and centimetres").tag(true)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text("Units")
-            } footer: {
-                Text("Weights are stored in kilograms and shown in your unit. Lift increments follow the unit: 5 lb and 10 lb plates, or 2.5 kg and 5 kg.")
-            }
-
-            Section {
-                Picker("Rep ranges", selection: Binding(get: { settings.repStyle }, set: { style in
-                    let old = settings.repStyle
-                    guard style != old else { return }
-                    settings.repStyle = style
-                    Seeder.applyRepStyle(from: old, to: style, context: context)
-                })) {
-                    ForEach(RepStyle.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } header: {
-                Text("Rep ranges")
-            } footer: {
-                Text(settings.repStyle.summary + " Any exercise's range can still be set on its own from a program day; a range you set yourself is kept when this changes.")
-            }
-
-            Section {
                 let target = settings.weeklyTarget(in: programs)
                 Stepper(value: Binding(get: { target > 0 ? target : 1 }, set: { settings.weeklySessionTarget = $0 }), in: 1...7) {
                     HStack {
@@ -146,23 +110,29 @@ private struct SettingsForm: View {
             }
 
             Section("Goal") {
-                Picker("Goal", selection: $settings.goal) {
-                    ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                .onChange(of: settings.goal) { _, goal in
+                // In the setter, not an onChange, like Units and Rep ranges: a restore also sets the
+                // goal, and must keep the rate, adjustment and protein it restored with it.
+                Picker("Goal", selection: Binding(get: { settings.goal }, set: { goal in
+                    guard goal != settings.goal else { return }
+                    settings.goal = goal
                     settings.goalRatePercentPerWeek = goal.defaultRatePercentPerWeek
                     settings.cumulativeAdjustmentKcal = 0
                     settings.lastAdjustmentDate = .now   // a new goal gets a clean week before its first check
                     settings.proteinPerKgOverride = nil  // and its own protein (2.2 g/kg on a cut), DESIGN.md §3.4
+                })) {
+                    ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 if settings.goal != .maintain {
                     let range = settings.goal.rateRange
                     VStack(alignment: .leading) {
                         Text("Rate: \(Units.percent(settings.goalRatePercentPerWeek)) of bodyweight per week")
-                        Slider(value: $settings.goalRatePercentPerWeek, in: range, step: 0.05)
-                            // A changed rate is a changed goal (DESIGN.md §3.3): the first check against it
-                            // waits a week, rather than judging last week's trend by the new rate.
-                            .onChange(of: settings.goalRatePercentPerWeek) { _, _ in settings.lastAdjustmentDate = .now }
+                        // A changed rate is a changed goal (DESIGN.md §3.3): the first check against it
+                        // waits a week, rather than judging last week's trend by the new rate.
+                        Slider(value: Binding(get: { settings.goalRatePercentPerWeek }, set: { rate in
+                            guard rate != settings.goalRatePercentPerWeek else { return }
+                            settings.goalRatePercentPerWeek = rate
+                            settings.lastAdjustmentDate = .now
+                        }), in: range, step: 0.05)
                             .accessibilityLabel("Rate of \(settings.goal.label.lowercased())")
                             .accessibilityValue("\(Units.percent(settings.goalRatePercentPerWeek)) of bodyweight per week")
                         Text(settings.goal == .cut
@@ -220,6 +190,42 @@ private struct SettingsForm: View {
                 Text("Profile")
             } footer: {
                 Text("Used only for the provisional calorie estimate before the app has measured your expenditure. Tap a number to type it.")
+            }
+
+            Section {
+                // The exercises follow the lifter's pick here, in the setter, not in an onChange:
+                // a restore also changes the setting, and must not have its exercises re-mapped.
+                Picker("Units", selection: Binding(get: { settings.usesMetric }, set: { metric in
+                    guard metric != settings.usesMetric else { return }
+                    settings.usesMetric = metric
+                    Seeder.applyUnits(metric: metric, context: context)
+                })) {
+                    Text("Pounds, feet and inches").tag(false)
+                    Text("Kilograms and centimetres").tag(true)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Units")
+            } footer: {
+                Text("Weights are stored in kilograms and shown in your unit. Lift increments follow the unit: 5 lb and 10 lb plates, or 2.5 kg and 5 kg.")
+            }
+
+            Section {
+                Picker("Rep ranges", selection: Binding(get: { settings.repStyle }, set: { style in
+                    let old = settings.repStyle
+                    guard style != old else { return }
+                    settings.repStyle = style
+                    Seeder.applyRepStyle(from: old, to: style, context: context)
+                })) {
+                    ForEach(RepStyle.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } header: {
+                Text("Rep ranges")
+            } footer: {
+                Text(settings.repStyle.summary + " Any exercise's range can still be set on its own from a program day; a range you set yourself is kept when this changes.")
             }
 
             Section {

@@ -184,6 +184,8 @@ struct LiftRow: View {
 
 struct VolumeChart: View {
     var volume: [Muscle: Double]
+    /// Height per muscle row, grown with the text size so larger names are not clipped.
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 26
 
     private var rows: [(muscle: Muscle, sets: Double)] {
         Muscle.allCases.compactMap { m in
@@ -212,7 +214,7 @@ struct VolumeChart: View {
                     .foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
             }
             .chartXScale(domain: 0...max(24, (rows.map(\.sets).max() ?? 0) + 4))
-            .frame(height: CGFloat(rows.count) * 26 + 30)
+            .frame(height: CGFloat(rows.count) * rowHeight + 30)
             .accessibilityLabel("Weekly hard sets per muscle")
             .accessibilityValue(rows.map { "\($0.muscle.displayName) \(Units.number($0.sets)), \(VolumeTracker.band($0.sets).label.lowercased())" }.joined(separator: ". "))
         }
@@ -301,6 +303,13 @@ struct ExerciseProgressView: View {
                     .chartYScale(domain: .automatic(includesZero: false))
                     .frame(height: 220)
                     .accessibilityLabel(showRelative ? "Estimated 1RM as a multiple of bodyweight" : "Estimated 1RM")
+                    .accessibilityValue({
+                        let text: (DatedValue) -> String = { p in
+                            showRelative ? "\(Units.number(plot(p.value, relative: true), maxFraction: 2)) times bodyweight"
+                                         : Units.weight(p.value, metric: metric)
+                        }
+                        return "\(plotted.count) sessions, from \(text(plotted[0])) to \(text(plotted[plotted.count - 1]))"
+                    }())
                 } else {
                     Text("Two or more sessions with sets of 10 reps or fewer are needed for a trend.")
                         .foregroundStyle(.secondary)
@@ -448,13 +457,13 @@ struct ExerciseProgressView: View {
                 let delta = latest.value - earlier.value
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Units.signedWeight(delta, metric: metric))
-                        .bold().monospacedDigit().foregroundStyle(delta >= 0 ? .green : .red)
+                        .bold().monospacedDigit().foregroundStyle(delta >= 0 ? Color.green : Color.orange)
                     // Same window on the ratio, so a flat lift on a falling bodyweight shows as a gain.
                     if let latestRel = relative.last,
                        let earlierRel = NutritionEngine.value(in: relative, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latestRel.date)!) {
                         let relDelta = latestRel.value - earlierRel.value
                         Text("\(Units.signed(relDelta) { Units.number($0, maxFraction: 2) })× bodyweight")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(relDelta >= 0 ? .green : .red)
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(relDelta >= 0 ? Color.green : Color.orange)
                     }
                 }
             } else {

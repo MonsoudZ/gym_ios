@@ -84,6 +84,9 @@ struct ProgramEditorView: View {
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @State private var newDayName = ""
     @State private var showNewDay = false
+    /// Days swiped away, waiting on the confirmation: a day holds a list of exercises the lifter
+    /// built, and a full swipe is easy to make by accident.
+    @State private var daysToDelete: IndexSet?
 
     private var settings: UserSettings? { settingsList.first }
     private var isActive: Bool { settings?.activeProgram(in: programs)?.id == program.id }
@@ -112,7 +115,7 @@ struct ProgramEditorView: View {
                         }
                     }
                 }
-                .onDelete(perform: deleteDays)
+                .onDelete { daysToDelete = $0 }
                 .onMove(perform: moveDays)
                 Button("Add day", systemImage: "plus") { newDayName = ""; showNewDay = true }
             } header: {
@@ -123,6 +126,13 @@ struct ProgramEditorView: View {
         }
         .navigationTitle(program.name)
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(deleteDaysTitle, isPresented: Binding(isPresent: $daysToDelete), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let daysToDelete { deleteDays(at: daysToDelete) }
+            }
+        } message: {
+            Text("The exercises stay in your library and past workouts are kept.")
+        }
         .toolbar { EditButton() }
         .navigationDestination(for: ProgramDay.self) { DayEditorView(day: $0) }
         .alert("New day", isPresented: $showNewDay) {
@@ -136,6 +146,12 @@ struct ProgramEditorView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private var deleteDaysTitle: String {
+        let days = program.orderedDays
+        let names = (daysToDelete ?? []).compactMap { days.indices.contains($0) ? days[$0].name : nil }
+        return names.count == 1 ? "Delete \(names[0])?" : "Delete \(names.count) days?"
     }
 
     private func deleteDays(at offsets: IndexSet) {
@@ -425,6 +441,7 @@ struct ExerciseEditorView: View {
             }
         }
         .navigationTitle(isNew ? "New exercise" : exercise.name)
+        .numberPadDoneButton()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isNew {

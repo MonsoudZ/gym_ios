@@ -116,6 +116,7 @@ struct TodayView: View {
                 } else if let today {
                     headlineSection(today)
                     readinessSection(today)
+                    startSection(today)
                     sessionSection(today)
                     volumeSection(today)
                 } else {
@@ -131,6 +132,7 @@ struct TodayView: View {
                 nutritionSection
             }
             .navigationTitle("Today")
+            .numberPadDoneButton()
             .toolbar {
                 if let activeProgram {
                     ToolbarItem(placement: .primaryAction) {
@@ -171,15 +173,6 @@ struct TodayView: View {
                           : "Why: see \(headline.exercise.name) history",
                           systemImage: "chart.line.uptrend.xyaxis")
                 }
-                Button {
-                    startWorkout(today)
-                } label: {
-                    Label("Start workout", systemImage: "figure.strengthtraining.traditional")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
             }
         }
     }
@@ -217,6 +210,29 @@ struct TodayView: View {
             }
         } else {
             Text(today.day.name).font(.title2.bold())
+        }
+    }
+
+    /// After the check-in, not above it: loads are set when the workout starts, so a check-in
+    /// made after that changes nothing.
+    @ViewBuilder private func startSection(_ today: Today) -> some View {
+        // Only with something planned, as when the button sat in the headline.
+        if today.headline != nil, settings != nil {
+            startButtonSection(today)
+        }
+    }
+
+    private func startButtonSection(_ today: Today) -> some View {
+        Section {
+            Button {
+                startWorkout(today)
+            } label: {
+                Label("Start workout", systemImage: "figure.strengthtraining.traditional")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.borderedProminent)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
         }
     }
 
