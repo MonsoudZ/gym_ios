@@ -347,6 +347,7 @@ struct TodayView: View {
 
     @ViewBuilder private func sessionSection(_ today: Today) -> some View {
         if let settings {
+            let headlineID = today.headline?.id
             Section("Plan") {
                 ForEach(today.plan) { item in
                     NavigationLink {
@@ -365,8 +366,11 @@ struct TodayView: View {
                             }
                             Text(prescriptionLine(item.prescription, metric: settings.usesMetric))
                                 .font(.subheadline.monospacedDigit())
-                            Text(item.prescription.reason)
-                                .font(.caption).foregroundStyle(.secondary)
+                            // The headline already gives this one's reason, just above.
+                            if item.id != headlineID {
+                                Text(item.prescription.reason)
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
                     .contextMenu {

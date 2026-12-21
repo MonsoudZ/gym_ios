@@ -37,6 +37,7 @@ struct ProgressTabView: View {
                             NavigationLink { TrainingReviewView(review: review, metric: metric) } label: {
                                 ReviewSummary(review: review)
                             }
+                            .accessibilityIdentifier("weeklyReviewLink")
                         } header: {
                             Text("This week")
                         }
@@ -47,6 +48,7 @@ struct ProgressTabView: View {
                                 NavigationLink { BlockReviewView(block: block, metric: metric) } label: {
                                     BlockSummary(block: block, metric: metric)
                                 }
+                                .accessibilityIdentifier("blockReviewLink")
                             } header: {
                                 Text("Last 12 weeks")
                             }
@@ -111,28 +113,25 @@ struct LastSessionSummary: View {
             ForEach(session.orderedExercises, id: \.persistentModelID) { exercise in
                 let sets = session.sets(for: exercise).map(\.logged)
                 let verdict = ProgressionEngine.verdict(for: sets, config: exercise.config)
-                let topSet = ProgressionEngine.topWorkingWeight(sets).map {
-                    "\(Units.weight($0, metric: metric)) × \(sets.filter { !$0.isWarmup }.map { "\($0.reps)" }.joined(separator: ", "))"
-                }
-                Group {
+                let setsText = Units.sets(sets, metric: metric, rpe: false)
+                // Name and verdict on one line, the sets beneath: three columns squeezed every
+                // name and set list onto two lines anyway.
+                VStack(alignment: .leading, spacing: 2) {
                     if dynamicTypeSize.isAccessibilitySize {
-                        // Three columns do not fit at these sizes; stack them.
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(exercise.name)
-                            if let topSet { Text(topSet).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
-                            VerdictBadge(verdict: verdict, font: .subheadline)
-                        }
-                        .padding(.vertical, 4)
+                        Text(exercise.name)
+                        VerdictBadge(verdict: verdict, font: .subheadline)
                     } else {
                         HStack(alignment: .firstTextBaseline) {
                             Text(exercise.name)
                             Spacer()
-                            if let topSet { Text(topSet).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary) }
                             VerdictBadge(verdict: verdict)
-                                .frame(width: 112, alignment: .trailing)
                         }
                     }
+                    if !setsText.isEmpty {
+                        Text(setsText).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
                 }
+                .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
             }
         }
@@ -156,7 +155,7 @@ struct LiftRow: View {
                 if let change = status?.change, abs(change) >= 0.05, let first = points.first, let latest = points.last {
                     // A lift younger than four weeks is measured from its first session.
                     let span = latest.date.timeIntervalSince(first.date) >= Double(TrainingReview.liftWindowDays) * 86_400 ? "in 4 weeks" : "since starting"
-                    Text("\(Units.signedWeight(change, metric: metric)) \(span)")
+                    Text("\(Units.signedEstimate(change, metric: metric)) \(span)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(change > 0 ? Color.green : Color.secondary)
                 }
@@ -174,8 +173,15 @@ struct LiftRow: View {
             Spacer()
             if let latest = points.last {
                 VStack(alignment: .trailing) {
-                    Text(Units.weight(latest.value, metric: metric)).font(.body.monospacedDigit())
+                    Text(Units.estimate(latest.value, metric: metric)).font(.body.monospacedDigit())
                     Text("est. 1RM").font(.caption2).foregroundStyle(.secondary)
+                }
+            } else if let last = history.last,
+                      let top = last.sets.filter({ !$0.isWarmup && $0.reps > 0 }).max(by: { ($0.weight, $0.reps) < ($1.weight, $1.reps) }) {
+                // Trained above 10 reps, where there is no e1RM (§2.1): the best set last time instead.
+                VStack(alignment: .trailing) {
+                    Text("\(Units.weight(top.weight, metric: metric)) × \(top.reps)").font(.body.monospacedDigit())
+                    Text("last top set").font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }
@@ -338,9 +344,7 @@ struct ExerciseProgressView: View {
                                 Spacer()
                                 VerdictBadge(verdict: note.verdict)
                             }
-                            Text(result.sets.filter { !$0.isWarmup }
-                                .map { "\(Units.weight($0.weight, metric: metric)) × \($0.reps)\($0.rpe.map { " RPE \(Units.number($0))" } ?? "")" }
-                                .joined(separator: "  ·  "))
+                            Text(Units.sets(result.sets, metric: metric))
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             MissReasonLabel(annotation: note)
                             if let deload = note.deload {
@@ -418,7 +422,7 @@ struct ExerciseProgressView: View {
             Text("Latest")
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(Units.weight(e1RM.value, metric: metric)).bold().monospacedDigit()
+                Text(Units.estimate(e1RM.value, metric: metric)).bold().monospacedDigit()
                 if let relative {
                     Text(RelativeStrength.label(relative.value))
                         .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
@@ -456,7 +460,7 @@ struct ExerciseProgressView: View {
                let earlier = NutritionEngine.value(in: points, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latest.date)!) {
                 let delta = latest.value - earlier.value
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(Units.signedWeight(delta, metric: metric))
+                    Text(Units.signedEstimate(delta, metric: metric))
                         .bold().monospacedDigit().foregroundStyle(delta >= 0 ? Color.green : Color.orange)
                     // Same window on the ratio, so a flat lift on a falling bodyweight shows as a gain.
                     if let latestRel = relative.last,

@@ -56,7 +56,7 @@ struct BlockReviewView: View {
                             Text(lift.name)
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(Units.weight(lift.e1RM.from.value, metric: metric)) → \(Units.weight(lift.e1RM.to.value, metric: metric))")
+                                Text("\(Units.estimate(lift.e1RM.from.value, metric: metric)) → \(Units.estimate(lift.e1RM.to.value, metric: metric))")
                                     .font(.subheadline.monospacedDigit())
                                 if let percent = lift.e1RM.percent {
                                     Text(Units.signed(percent) { Units.number($0, maxFraction: 1) } + "%")

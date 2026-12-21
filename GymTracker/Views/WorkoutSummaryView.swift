@@ -70,12 +70,8 @@ struct WorkoutSummaryView: View {
     }
 
     private func liftRow(_ exercise: Exercise, lift: LiftReport, volume: [Muscle: Double]) -> some View {
-        let working = session.sets(for: exercise).filter { !$0.isWarmup && $0.reps > 0 }
         // "100 kg × 8, 8, 7" when every set was at one weight; each set in full when they differ.
-        let oneWeight = Set(working.map(\.weight)).count <= 1
-        let setsText = oneWeight
-            ? working.first.map { first in "\(format(first.weight)) × " + working.map { "\($0.reps)" }.joined(separator: ", ") } ?? ""
-            : working.map { "\(format($0.weight)) × \($0.reps)" }.joined(separator: ", ")
+        let setsText = Units.sets(session.sets(for: exercise).map(\.logged), metric: metric, rpe: false)
         let next = PlanService.prescription(for: exercise, readiness: nil, weeklyVolume: volume, metric: metric)
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {

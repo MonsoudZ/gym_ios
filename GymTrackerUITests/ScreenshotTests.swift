@@ -72,8 +72,16 @@ final class ScreenshotTests: XCTestCase {
 
         launch()
         tab("Progress")
-        if tapIfPresent(app.collectionViews.firstMatch.cells.element(boundBy: 0)) {
+        if tapIfPresent(app.buttons["weeklyReviewLink"]) {
             shotScrolling("04-weekly-review")
+        }
+
+        launch()
+        tab("Progress")
+        let block = app.buttons["blockReviewLink"]
+        for _ in 0..<3 where !block.exists { app.swipeUp() }
+        if tapIfPresent(block) {
+            shotScrolling("04b-block-review")
         }
 
         launch()

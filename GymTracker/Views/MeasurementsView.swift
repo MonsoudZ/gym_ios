@@ -39,7 +39,7 @@ struct MeasurementsView: View {
                             Text(site.hint).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        TextField(unit, value: Binding(get: { values[site] }, set: { values[site] = $0 }),
+                        TextField("—", value: Binding(get: { values[site] }, set: { values[site] = $0 }),
                                   format: .number.precision(.fractionLength(0...2)))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
@@ -241,7 +241,7 @@ struct MeasurementChangeRow: View {
                 Text(Units.length(change.latest.value, metric: metric)).monospacedDigit()
                 if let delta = change.change, let from = change.from, abs(delta) >= 0.05 {
                     let weeks = Int((change.latest.date.timeIntervalSince(from) / (7 * 86_400)).rounded())
-                    Text("\(Units.signedLength(delta, metric: metric)) in \(weeks) week\(weeks == 1 ? "" : "s")")
+                    Text("\(Units.signedLength(delta, metric: metric)) over \(weeks) week\(weeks == 1 ? "" : "s")")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
