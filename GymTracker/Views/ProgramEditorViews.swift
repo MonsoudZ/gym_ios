@@ -126,11 +126,12 @@ struct ProgramEditorView: View {
         }
         .navigationTitle(program.name)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(deleteDaysTitle, isPresented: Binding(isPresent: $daysToDelete), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                if let daysToDelete { deleteDays(at: daysToDelete) }
-            }
-        } message: {
+        // `presenting:` hands the offsets to the button: by the time it runs, dismissing may
+        // already have cleared `daysToDelete`.
+        .confirmationDialog(deleteDaysTitle, isPresented: Binding(isPresent: $daysToDelete),
+                            titleVisibility: .visible, presenting: daysToDelete) { offsets in
+            Button("Delete", role: .destructive) { deleteDays(at: offsets) }
+        } message: { _ in
             Text("The exercises stay in your library and past workouts are kept.")
         }
         .toolbar { EditButton() }
@@ -151,12 +152,12 @@ struct ProgramEditorView: View {
     private var deleteDaysTitle: String {
         let days = program.orderedDays
         let names = (daysToDelete ?? []).compactMap { days.indices.contains($0) ? days[$0].name : nil }
-        return names.count == 1 ? "Delete \(names[0])?" : "Delete \(names.count) days?"
+        return names.count == 1 ? "Delete \(names[0])?" : names.isEmpty ? "Delete day?" : "Delete \(names.count) days?"
     }
 
     private func deleteDays(at offsets: IndexSet) {
         let days = program.orderedDays
-        for index in offsets { context.delete(days[index]) }
+        for index in offsets where days.indices.contains(index) { context.delete(days[index]) }
         program.renumberDays()
         context.saveOrLog()
     }
@@ -441,7 +442,7 @@ struct ExerciseEditorView: View {
             }
         }
         .navigationTitle(isNew ? "New exercise" : exercise.name)
-        .numberPadDoneButton()
+        .scrollDismissesKeyboard(.interactively)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isNew {

@@ -57,7 +57,9 @@ final class ScreenshotTests: XCTestCase {
     @MainActor
     func testWorkout() {
         launch()
-        guard tapIfPresent(app.buttons["Start workout"].firstMatch) else { return }
+        let start = app.buttons["Start workout"].firstMatch
+        for _ in 0..<4 where !start.exists { app.swipeUp() }
+        guard tapIfPresent(start) else { return }
         _ = app.textFields.firstMatch.waitForExistence(timeout: 5)
         shotScrolling("02-workout")
     }

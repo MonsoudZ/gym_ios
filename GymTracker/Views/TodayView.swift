@@ -132,7 +132,7 @@ struct TodayView: View {
                 nutritionSection
             }
             .navigationTitle("Today")
-            .numberPadDoneButton()
+            .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 if let activeProgram {
                     ToolbarItem(placement: .primaryAction) {

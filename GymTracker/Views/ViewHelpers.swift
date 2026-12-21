@@ -41,7 +41,8 @@ extension Binding where Value == Bool {
 
 extension View {
     /// A Done button above the number pad, which has no return key, and a drag on the list that
-    /// puts the keyboard away. For screens whose number fields have no keyboard toolbar of their own.
+    /// puts the keyboard away. For sheets: on the root of a navigation stack the button can be
+    /// shown again on a pushed screen that has its own, so those roots use the drag alone.
     func numberPadDoneButton() -> some View {
         toolbar {
             ToolbarItemGroup(placement: .keyboard) {

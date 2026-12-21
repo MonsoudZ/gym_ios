@@ -50,7 +50,7 @@ struct NutritionView: View {
                 }
             }
             .navigationTitle("Nutrition")
-            .numberPadDoneButton()
+            .scrollDismissesKeyboard(.interactively)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add food", systemImage: "plus") { showAddFood = true }

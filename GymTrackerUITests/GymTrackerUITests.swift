@@ -37,7 +37,10 @@ final class GymTrackerUITests: XCTestCase {
     @MainActor
     func testWeightButtonsStepByAPlateInPounds() {
         launch()
-        app.buttons["Start workout"].firstMatch.tap()
+        // Start sits after the readiness check-in, which may push it below the first screen.
+        let start = app.buttons["Start workout"].firstMatch
+        scrollTo(start)
+        start.tap()
         let weight = app.textFields["Weight in lb"].firstMatch
         XCTAssertTrue(weight.waitForExistence(timeout: 5))
         let before = Double(weight.value as? String ?? "") ?? 0
