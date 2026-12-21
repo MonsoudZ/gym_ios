@@ -108,13 +108,8 @@ final class GymTrackerUITests: XCTestCase {
         tab("Settings")
         let age = app.textFields["Age in years"]
         scrollTo(age)
+        // Focusing the field empties it, with the old value as the placeholder; typing replaces it.
         age.tap()
-        // The field is right-aligned, so a tap in its middle can put the cursor before the digits,
-        // and a double tap there selected nothing once the form grew. Put the cursor after them and
-        // delete exactly what is there.
-        age.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        let old = (age.value as? String) ?? ""
-        age.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(old.count, 1)))
         age.typeText("35")
         app.toolbars.buttons["Done"].tap()
         XCTAssertEqual(age.value as? String, "35")
