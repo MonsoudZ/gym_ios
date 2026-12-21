@@ -9,11 +9,7 @@ final class DemoDataTests: XCTestCase {
 
     @MainActor
     private func makeContext() throws -> ModelContext {
-        let schema = Schema([
-            Exercise.self, WorkoutSession.self, SetEntry.self,
-            BodyweightEntry.self, IntakeEntry.self, UserSettings.self, FoodItem.self,
-            Program.self, ProgramDay.self, ReadinessEntry.self, AdjustmentEntry.self, SavedMeal.self, MeasurementEntry.self,
-        ])
+        let schema = AppSchema.schema
         let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         self.container = container
         return container.mainContext
@@ -30,17 +26,20 @@ final class DemoDataTests: XCTestCase {
         let sets = try context.fetchCount(FetchDescriptor<SetEntry>())
         let weights = try context.fetchCount(FetchDescriptor<BodyweightEntry>())
         let intake = try context.fetchCount(FetchDescriptor<IntakeEntry>())
+        let measurements = try context.fetchCount(FetchDescriptor<MeasurementEntry>())
         XCTAssertGreaterThan(sessions, 20)
+        XCTAssertGreaterThan(measurements, 0)
         XCTAssertEqual(settings.goal, .cut, "a fresh install with the default goal gets the demo's cut")
 
         DemoData.load(context: context, exercises: exercises, settings: settings)
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<MeasurementEntry>()), measurements)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutSession>()), sessions)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<SetEntry>()), sets)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<BodyweightEntry>()), weights)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<IntakeEntry>()), intake)
 
         // Loaded again on a later day: the history stays anchored on its first load, so every
-        // key is the same and nothing is written. Anchoring on "today" wrote all 32 sessions again.
+        // key is the same and nothing is written. Anchoring on "today" wrote every session again.
         let later = Calendar.current.date(byAdding: .day, value: 3, to: .now)!
         DemoData.load(context: context, exercises: exercises, settings: settings, now: later)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<WorkoutSession>()), sessions)

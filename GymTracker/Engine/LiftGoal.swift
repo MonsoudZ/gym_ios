@@ -63,7 +63,7 @@ nonisolated struct GoalStatus: Hashable, Sendable {
         case .onTrack(let weeks, _) where weeks <= 0:
             return "Your estimated 1RM is already there. The next heavy session is the test."
         case .onTrack(let weeks, let date):
-            let rate = ratePerWeek.map { " (\($0 >= 0 ? "+" : "")\(formatWeight($0))/week)" } ?? ""
+            let rate = ratePerWeek.map { " (\(Units.signed($0, formatWeight))/week)" } ?? ""
             let when = weeks < 1.5 ? "within a couple of weeks" : "in about \(Int(weeks.rounded())) weeks, around \(date.formatted(.dateTime.day().month(.abbreviated)))"
             return "At your last 12 weeks' rate\(rate), \(when). Gains slow as you get stronger, so read it as a best case."
         case .notClimbing:

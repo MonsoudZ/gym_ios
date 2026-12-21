@@ -38,8 +38,6 @@ nonisolated enum PortionUnit: String, CaseIterable, Codable, Sendable, Identifia
         default: nil
         }
     }
-
-    var isVolume: Bool { millilitres != nil }
 }
 
 /// A quantity of a unit: "½ cup", "2 large eggs", "150 g".

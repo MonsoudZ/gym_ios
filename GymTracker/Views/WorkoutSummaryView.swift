@@ -10,7 +10,7 @@ struct WorkoutSummaryView: View {
     @Query private var settingsList: [UserSettings]
     @Query(filter: #Predicate<WorkoutSession> { $0.isCompleted }) private var completedSessions: [WorkoutSession]
 
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
     private func format(_ kg: Double) -> String { Units.weight(kg, metric: metric) }
 
     var body: some View {
@@ -96,7 +96,7 @@ struct WorkoutSummaryView: View {
 
     private func changeText(_ lift: LiftReport) -> String {
         guard let change = lift.e1RMChange, abs(change) >= 0.05 else { return "" }
-        return " · e1RM \(change > 0 ? "+" : "−")\(format(abs(change)))"
+        return " · e1RM \(Units.signed(change, format))"
     }
 
     private func nextText(_ p: Prescription) -> String {

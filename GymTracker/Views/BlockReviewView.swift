@@ -1,14 +1,5 @@
 import SwiftUI
 
-/// A signed change in the lifter's unit: "+2.5 kg", "−1.2 cm", "no change".
-private func signed(_ value: Double, format: (Double) -> String) -> String {
-    abs(value) < 0.05 ? "no change" : "\(value > 0 ? "+" : "−")\(format(abs(value)))"
-}
-
-private func signedPercent(_ value: Double) -> String {
-    abs(value) < 0.05 ? "0%" : "\(value > 0 ? "+" : "−")\(Units.number(abs(value), maxFraction: 1))%"
-}
-
 /// The Progress tab's "Last 12 weeks" card: the headline and the three numbers beside it.
 struct BlockSummary: View {
     var block: BlockReview
@@ -17,10 +8,10 @@ struct BlockSummary: View {
     private var facts: String {
         var parts = ["\(Units.number(block.averagePerWeek, maxFraction: 1)) workouts a week"]
         if let bodyweight = block.bodyweight {
-            parts.append("weight \(signed(bodyweight.change) { Units.weight($0, metric: metric) })")
+            parts.append("weight \(Units.signedWeight(bodyweight.change, metric: metric, zero: "no change"))")
         }
         if let waist = block.waist {
-            parts.append("waist \(signed(waist.change) { Units.length($0, metric: metric) })")
+            parts.append("waist \(Units.signedLength(waist.change, metric: metric, zero: "no change"))")
         }
         return parts.joined(separator: " · ")
     }
@@ -68,7 +59,7 @@ struct BlockReviewView: View {
                                 Text("\(Units.weight(lift.e1RM.from.value, metric: metric)) → \(Units.weight(lift.e1RM.to.value, metric: metric))")
                                     .font(.subheadline.monospacedDigit())
                                 if let percent = lift.e1RM.percent {
-                                    Text(signedPercent(percent))
+                                    Text(Units.signed(percent) { Units.number($0, maxFraction: 1) } + "%")
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                             }

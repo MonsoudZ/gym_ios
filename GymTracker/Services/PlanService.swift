@@ -85,13 +85,6 @@ enum PlanService {
         return VolumeTracker.weeklyVolume(sets)
     }
 
-    /// The volume the stall check sees (DESIGN.md §2.3 step 1): the two-week average alone.
-    /// That average already holds the last instance of today's day, so adding today's planned
-    /// sets on top counted the day twice and the "under 10, add a set" branch almost never ran.
-    static func volumeForStallCheck(dayExercises: [Exercise], completedSessions: [WorkoutSession], asOf: Date = .now) -> [Muscle: Double] {
-        averageWeeklyVolume(completedSessions: completedSessions, asOf: asOf)
-    }
-
     static func prescription(for exercise: Exercise, readiness: Readiness?, weeklyVolume: [Muscle: Double], metric: Bool) -> Prescription {
         // A muscle with no sets in the window is at zero, not unknown: the stall check's first
         // step (under 10 sets, add a set) must see it rather than skip straight to a deload.
@@ -104,9 +97,14 @@ enum PlanService {
                                               formatWeight: { Units.weight($0, metric: metric) })
     }
 
-    static func plan(day: ProgramDay, exercises: [Exercise], completedSessions: [WorkoutSession], readiness: Readiness?, metric: Bool) -> [PlannedExercise] {
+    /// The volume the stall check sees (DESIGN.md §2.3 step 1) is the two-week average alone,
+    /// `averageWeeklyVolume`. That average already holds the last instance of today's day, so
+    /// adding today's planned sets on top counted the day twice and the "under 10, add a set"
+    /// branch almost never ran. Pass `volume` when the caller has it already.
+    static func plan(day: ProgramDay, exercises: [Exercise], completedSessions: [WorkoutSession], readiness: Readiness?, metric: Bool,
+                     volume: [Muscle: Double]? = nil) -> [PlannedExercise] {
         let dayExercises = day.exercises(from: exercises)
-        let volume = volumeForStallCheck(dayExercises: dayExercises, completedSessions: completedSessions)
+        let volume = volume ?? averageWeeklyVolume(completedSessions: completedSessions)
         return dayExercises.map { exercise in
             PlannedExercise(exercise: exercise,
                             prescription: prescription(for: exercise, readiness: readiness, weeklyVolume: volume, metric: metric))

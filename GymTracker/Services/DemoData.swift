@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// Eight weeks of plausible history so every screen has something to show.
+/// Twelve weeks of plausible history so every screen has something to show, the 12-week review
+/// and the tape measurements included.
 enum DemoData {
     nonisolated struct SplitMix64: RandomNumberGenerator {
         var state: UInt64
@@ -36,7 +37,7 @@ enum DemoData {
         let demoKeys = Set(demoSessions.compactMap(\.importKey))
         // The first demo session is the evening of the history's first day.
         let anchor = demoSessions.map(\.date).min().map { cal.startOfDay(for: $0) }
-        let start = anchor ?? cal.date(byAdding: .day, value: -56, to: today)!
+        let start = anchor ?? cal.date(byAdding: .day, value: -Self.days, to: today)!
         let hasHistory = !weightDays.isEmpty || !intakeDays.isEmpty || existingSessions.contains(where: \.isCompleted)
 
         // History is written on the Upper / Lower rotation; the user's chosen split stays active.
@@ -53,7 +54,7 @@ enum DemoData {
         }
 
         // Bodyweight and intake, one entry per day.
-        for day in 0...56 {
+        for day in 0...Self.days {
             let date = cal.date(byAdding: .day, value: day, to: start)!
             let trendLb = 185 - 0.75 * Double(day) / 7
             let noise = Double.random(in: -1.5...1.5, using: &rng)
@@ -67,7 +68,7 @@ enum DemoData {
             let kcal = Double.random(in: 2100...2500, using: &rng).rounded()
             let protein = Double.random(in: 160...190, using: &rng).rounded()
             let fat = Double.random(in: 60...80, using: &rng).rounded()
-            if day < 56, logsFood, !intakeDays.contains(date) {
+            if day < Self.days, logsFood, !intakeDays.contains(date) {
                 let carbs = max(0, (kcal - 4 * protein - 9 * fat) / 4).rounded()
                 context.insert(IntakeEntry(date: date.addingTimeInterval(12 * 3600), name: "Day total",
                                            kcal: kcal, protein: protein, carbs: carbs, fat: fat, fibre: 28))
@@ -87,7 +88,7 @@ enum DemoData {
         let template = BuiltInPrograms.upperLower
         var dayIndex = 0
         var sessionCount = 0
-        for week in 0..<8 {
+        for week in 0..<(Self.days / 7) {
             for offset in [0, 1, 3, 4] {
                 let date = cal.date(byAdding: .day, value: week * 7 + offset, to: start)!.addingTimeInterval(18 * 3600)
                 guard date < now else { continue }
@@ -107,7 +108,7 @@ enum DemoData {
                     guard let exercise = exercises.first(where: { $0.name == spec.name }) else { continue }
                     let weight = loads[spec.name] ?? Units.kg(fromLb: 45)
                     // Bench holds for its last three Upper A sessions (one per week) so the Today screen has a deload to show.
-                    let forceHold = spec.name == "Barbell Bench Press" && week >= 5
+                    let forceHold = spec.name == "Barbell Bench Press" && week >= Self.days / 7 - 3
                     let roll = Double.random(in: 0...1, using: &rng)
                     let outcome: Verdict = forceHold ? .held : roll < 0.6 ? .progressed : roll < 0.9 ? .held : .failed
                     for setNumber in 0..<spec.setCount {
@@ -129,8 +130,25 @@ enum DemoData {
                 }
             }
         }
+
+        // Waist and upper arm once a week, Sunday-ish mornings: the waist coming down with the
+        // cut, the arm holding.
+        let measured = Set(((try? context.fetch(FetchDescriptor<MeasurementEntry>())) ?? []).map { "\($0.date)|\($0.siteRaw)" })
+        for week in 0...(Self.days / 7) {
+            let date = cal.date(byAdding: .day, value: week * 7, to: start)!
+            guard date <= today else { continue }
+            let waist = 91 - 0.25 * Double(week) + Double.random(in: -0.3...0.3, using: &rng)
+            let arm = 38 + Double.random(in: -0.2...0.2, using: &rng)
+            for (site, cm) in [(MeasurementSite.waist, waist), (.upperArm, arm)]
+            where !measured.contains("\(date)|\(site.rawValue)") {
+                context.insert(MeasurementEntry(date: date, site: site, cm: cm.rounded(toPlaces: 1)))
+            }
+        }
         context.saveOrLog()
     }
+
+    /// Length of the history.
+    static let days = 84
 }
 
 nonisolated extension Double {

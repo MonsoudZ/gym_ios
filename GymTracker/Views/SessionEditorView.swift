@@ -22,7 +22,7 @@ struct SessionEditorView: View {
     @State private var deleted = false
     @State private var tidied = false
 
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
 
     var body: some View {
         Group {
@@ -110,7 +110,7 @@ struct SessionEditorView: View {
     }
 
     private func verdict(for sets: [SetEntry], exercise: Exercise) -> Verdict {
-        ProgressionEngine.verdict(for: sets.map { LoggedSet(weight: $0.weight, reps: $0.reps, rpe: $0.rpe, isWarmup: $0.isWarmup) },
+        ProgressionEngine.verdict(for: sets.map(\.logged),
                                   config: exercise.config)
     }
 

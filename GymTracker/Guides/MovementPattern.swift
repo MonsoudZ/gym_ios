@@ -193,7 +193,6 @@ nonisolated struct FigurePose: Hashable, Sendable {
     static let upperArmLength = 13.0
     static let forearmLength = 12.0
     static let headOffset = 7.0
-    static let headRadius = 5.0
 
     var hip: CGPoint
     var torso: Double

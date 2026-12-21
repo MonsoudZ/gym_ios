@@ -22,7 +22,7 @@ struct WorkoutView: View {
     /// The summary of a finished workout, shown after any missed-lift reasons.
     @State private var showingSummary = false
 
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
 
     var body: some View {
         List {
@@ -220,7 +220,7 @@ struct WorkoutView: View {
         // A missed lift gets asked about before the screen goes; the sheet dismisses it.
         let missed = hasLoggedSets ? session.orderedExercises.filter { exercise in
             let sets = session.sets(for: exercise).filter { $0.reps > 0 }
-            return ProgressionEngine.verdict(for: sets.map { LoggedSet(weight: $0.weight, reps: $0.reps, rpe: $0.rpe, isWarmup: $0.isWarmup) },
+            return ProgressionEngine.verdict(for: sets.map(\.logged),
                                              config: exercise.config) == .failed
         } : []
         // A discarded workout just goes; a finished one gets its summary once any misses are explained.
@@ -288,7 +288,7 @@ private struct SessionExercisePicker: View {
     /// a stalled one gets the volume check before a deload.
     private func choose(_ exercise: Exercise) {
         let readiness = session.readiness
-        let volume = PlanService.volumeForStallCheck(dayExercises: session.orderedExercises, completedSessions: completedSessions)
+        let volume = PlanService.averageWeeklyVolume(completedSessions: completedSessions)
         let prescription = PlanService.prescription(for: exercise, readiness: readiness.hasAnyInput ? readiness : nil,
                                                     weeklyVolume: volume, metric: metric)
         if let replacing {

@@ -29,7 +29,7 @@ struct LiftGoalEditor: View {
 
     private var weightKg: Double? {
         guard let weight, weight > 0 else { return nil }
-        return metric ? weight : Units.kg(fromLb: weight)
+        return Units.kg(fromDisplay: weight, metric: metric)
     }
 
     var body: some View {

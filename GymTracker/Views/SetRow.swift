@@ -31,7 +31,7 @@ struct SetRow: View {
     /// Zero means "no weight chosen yet" (an exercise with no history), shown as an empty field.
     private var displayWeight: Binding<Double?> {
         Binding(get: { set.weight > 0 ? Units.display(set.weight, metric: metric) : nil },
-                set: { set.weight = max(0, $0.map { metric ? $0 : Units.kg(fromLb: $0) } ?? 0) })
+                set: { set.weight = max(0, $0.map { Units.kg(fromDisplay: $0, metric: metric) } ?? 0) })
     }
 
     /// Zero means "not logged yet", shown as an empty field so typing does not append to a 0.

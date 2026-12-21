@@ -87,9 +87,9 @@ struct TodayView: View {
     private func makeToday() -> Today? {
         guard let activeProgram, let settings,
               let day = PlanService.day(in: activeProgram, chosenID: chosenDayID, completedSessions: completed) else { return nil }
+        let volume = PlanService.averageWeeklyVolume(completedSessions: completed)
         let plan = PlanService.plan(day: day, exercises: exercises, completedSessions: completed,
-                                    readiness: readiness, metric: settings.usesMetric)
-        let volume = PlanService.volumeForStallCheck(dayExercises: day.exercises(from: exercises), completedSessions: completed)
+                                    readiness: readiness, metric: settings.usesMetric, volume: volume)
         return Today(day: day, plan: plan, volumeNotes: PlanService.volumeNotes(plan: plan, volume: volume))
     }
 

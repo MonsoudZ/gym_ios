@@ -10,11 +10,7 @@ final class PlanServiceTests: XCTestCase {
 
     @MainActor
     private func makeContext() throws -> ModelContext {
-        let schema = Schema([
-            Exercise.self, WorkoutSession.self, SetEntry.self,
-            BodyweightEntry.self, IntakeEntry.self, UserSettings.self, FoodItem.self,
-            Program.self, ProgramDay.self, ReadinessEntry.self, AdjustmentEntry.self, SavedMeal.self, MeasurementEntry.self,
-        ])
+        let schema = AppSchema.schema
         let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         self.container = container
         return container.mainContext
@@ -104,7 +100,7 @@ final class PlanServiceTests: XCTestCase {
 
         let sessions = [completedSession(bench, on: october(15, hour: 7), sets: 6, in: context)]
         context.saveOrLog()
-        let volume = PlanService.volumeForStallCheck(dayExercises: [bench, pushdown], completedSessions: sessions, asOf: october(19, hour: 8))
+        let volume = PlanService.averageWeeklyVolume(completedSessions: sessions, asOf: october(19, hour: 8))
         XCTAssertEqual(volume[.chest]!, 6, accuracy: 0.0001, "last week's 6 sets; today's planned 3 are the same day coming round again")
         XCTAssertEqual(volume[.triceps]!, 3, accuracy: 0.0001)
     }

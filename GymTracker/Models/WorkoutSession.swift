@@ -205,3 +205,8 @@ final class SetEntry {
         self.isWarmup = isWarmup
     }
 }
+
+extension SetEntry {
+    /// The set as the progression engine reads it.
+    var logged: LoggedSet { LoggedSet(weight: weight, reps: reps, rpe: rpe, isWarmup: isWarmup) }
+}

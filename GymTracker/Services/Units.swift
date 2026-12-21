@@ -24,6 +24,8 @@ nonisolated enum Units {
 
     /// Display-unit value of a stored kg weight.
     static func display(_ kg: Double, metric: Bool) -> Double { metric ? kg : lb(fromKg: kg) }
+    /// The stored kg weight of a value typed in the display unit; the inverse of `display`.
+    static func kg(fromDisplay value: Double, metric: Bool) -> Double { metric ? value : kg(fromLb: value) }
 
     static func weight(_ kg: Double, metric: Bool) -> String {
         metric ? "\(number(kg)) kg" : "\(number(kg * lbPerKg)) lb"
@@ -40,9 +42,25 @@ nonisolated enum Units {
         value.formatted(.number.precision(.fractionLength(0...maxFraction)))
     }
 
+    /// "+0.25%", "−0.4%", "0%".
     static func percent(_ value: Double) -> String {
-        let sign = value > 0 ? "+" : ""
-        return "\(sign)\(number(value, maxFraction: 2))%"
+        signed(value) { number($0, maxFraction: 2) } + "%"
+    }
+
+    /// A change with its sign, the same on every screen: "+2.5 kg", "−1.2 cm" (a true minus, not
+    /// a hyphen). A change that rounds to nothing in `format` has no sign, or reads `zero`.
+    static func signed(_ value: Double, zero: String? = nil, _ format: (Double) -> String) -> String {
+        let body = format(abs(value))
+        if body == format(0) { return zero ?? body }
+        return (value < 0 ? "−" : "+") + body
+    }
+
+    static func signedWeight(_ kg: Double, metric: Bool, zero: String? = nil) -> String {
+        signed(kg, zero: zero) { weight($0, metric: metric) }
+    }
+
+    static func signedLength(_ cm: Double, metric: Bool, zero: String? = nil) -> String {
+        signed(cm, zero: zero) { length($0, metric: metric) }
     }
 
     static func rpeLabel(_ rpe: Double) -> String {

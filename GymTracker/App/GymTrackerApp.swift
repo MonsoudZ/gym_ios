@@ -6,11 +6,7 @@ struct GymTrackerApp: App {
     let container: ModelContainer
 
     init() {
-        let schema = Schema([
-            Exercise.self, WorkoutSession.self, SetEntry.self,
-            BodyweightEntry.self, IntakeEntry.self, UserSettings.self, FoodItem.self,
-            Program.self, ProgramDay.self, ReadinessEntry.self, AdjustmentEntry.self, SavedMeal.self, MeasurementEntry.self,
-        ])
+        let schema = AppSchema.schema
         // UI tests launch with a throwaway in-memory store holding the demo history, so every
         // run starts from the same screens and nothing the tests do reaches the real data.
         let uiTesting = ProcessInfo.processInfo.arguments.contains("--ui-testing")

@@ -58,6 +58,15 @@ jobs:
             | grep -E "^(Test Suite|xcodebuild: error|\*\* TEST)|\.swift:[0-9]+:[0-9]+: (error|warning):" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" build/xcodebuild.log
 
+      # ScreenshotTests keeps a picture of each main screen; export them as plain PNGs so the
+      # artifact can be looked at without Xcode.
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p build/screenshots
+          xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots || true
+          ls build/screenshots | head -50
+
       - name: Upload the result bundle
         if: always()
         uses: actions/upload-artifact@v7
@@ -66,4 +75,5 @@ jobs:
           path: |
             build/Tests.xcresult
             build/xcodebuild.log
+            build/screenshots
           if-no-files-found: ignore

@@ -45,7 +45,7 @@ struct ProgramsListView: View {
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog(Text("Delete \(programToDelete?.name ?? "program")?"),
-                            isPresented: Binding(get: { programToDelete != nil }, set: { if !$0 { programToDelete = nil } }),
+                            isPresented: Binding(isPresent: $programToDelete),
                             titleVisibility: .visible, presenting: programToDelete) { program in
             Button("Delete program and \(program.days.count) day\(program.days.count == 1 ? "" : "s")", role: .destructive) { delete(program) }
             Button("Keep", role: .cancel) {}
@@ -344,12 +344,12 @@ struct ExerciseEditorView: View {
 
     private var incrementDisplay: Binding<Double> {
         Binding(get: { Units.display(exercise.increment, metric: metric) },
-                set: { exercise.increment = metric ? $0 : Units.kg(fromLb: $0) })
+                set: { exercise.increment = Units.kg(fromDisplay: $0, metric: metric) })
     }
 
     private var startingDisplay: Binding<Double?> {
         Binding(get: { exercise.startingWeight.map { Units.display($0, metric: metric) } },
-                set: { exercise.startingWeight = $0.map { metric ? $0 : Units.kg(fromLb: $0) } })
+                set: { exercise.startingWeight = $0.map { Units.kg(fromDisplay: $0, metric: metric) } })
     }
 
     var body: some View {

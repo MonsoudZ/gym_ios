@@ -129,7 +129,7 @@ struct NutritionView: View {
             }
             if let adj = snap.suggestedAdjustment {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(adj.kcal == 0 ? "Weekly check: hold calories." : "Weekly check: \(adj.kcal > 0 ? "+" : "")\(adj.kcal) kcal/day.")
+                    Text(adj.kcal == 0 ? "Weekly check: hold calories." : "Weekly check: \(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }) kcal/day.")
                         .font(.headline)
                     if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
                     Button("Apply and start next week") {
@@ -154,17 +154,17 @@ struct NutritionView: View {
                     HStack {
                         Text(entry.date, format: .dateTime.day().month())
                         Spacer()
-                        Text(entry.kcal == 0 ? "Held" : "\(entry.kcal > 0 ? "+" : "")\(entry.kcal) kcal")
+                        Text(entry.kcal == 0 ? "Held" : "\(Units.signed(Double(entry.kcal)) { Units.number($0, maxFraction: 0) }) kcal")
                             .monospacedDigit()
                             .foregroundStyle(entry.kcal == 0 ? .secondary : .primary)
                     }
-                    Text("Trend \(Units.percent(entry.trendRatePercentPerWeek))/week vs goal \(Units.percent(entry.goalRatePercentPerWeek)) · total \(entry.cumulativeKcalAfter >= 0 ? "+" : "")\(Units.number(entry.cumulativeKcalAfter, maxFraction: 0)) kcal")
+                    Text("Trend \(Units.percent(entry.trendRatePercentPerWeek))/week vs goal \(Units.percent(entry.goalRatePercentPerWeek)) · total \(Units.signed(entry.cumulativeKcalAfter) { Units.number($0, maxFraction: 0) }) kcal")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         } label: {
             LabeledContent("Past checks") {
-                Text("\(adjustments.count) · total \(settings.cumulativeAdjustmentKcal >= 0 ? "+" : "")\(Units.number(settings.cumulativeAdjustmentKcal, maxFraction: 0)) kcal")
+                Text("\(adjustments.count) · total \(Units.signed(settings.cumulativeAdjustmentKcal) { Units.number($0, maxFraction: 0) }) kcal")
                     .monospacedDigit()
             }
         }
@@ -248,7 +248,7 @@ struct NutritionView: View {
                 MeasurementChangeRow(site: site, change: change, metric: settings.usesMetric)
             }
             if let waist, let waistDelta = waist.change, let weightDelta {
-                Text("Over the same weeks: weight \(weightDelta >= 0 ? "+" : "−")\(Units.weight(abs(weightDelta), metric: settings.usesMetric)), waist \(waistDelta >= 0 ? "+" : "−")\(Units.length(abs(waistDelta), metric: settings.usesMetric)).")
+                Text("Over the same weeks: weight \(Units.signedWeight(weightDelta, metric: settings.usesMetric)), waist \(Units.signedLength(waistDelta, metric: settings.usesMetric)).")
                     .font(.subheadline)
             }
             NavigationLink {

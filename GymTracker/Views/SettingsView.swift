@@ -308,11 +308,7 @@ private struct SettingsForm: View {
         .sheet(item: $exportFiles) { files in
             ShareSheet(items: files.urls)
         }
-        .alert("Export failed", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(exportError ?? "")
-        }
+        .errorAlert("Export failed", message: $exportError)
     }
 
     private func backUpNow() {

@@ -111,8 +111,6 @@ final class UserSettings {
     /// Writes the CSV export to the app's folder in Files once a week (AutoBackup).
     var autoBackupEnabled: Bool = true
 
-    var usesAnyHealthReading: Bool { heartReadinessEnabled || sleepFromHealthEnabled || bodyweightFromHealthEnabled }
-
     init() {
         usesMetric = false
         goal = .maintain

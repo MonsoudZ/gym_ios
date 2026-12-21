@@ -20,7 +20,7 @@ struct ProgressTabView: View {
     }
 
     private var completed: [WorkoutSession] { sessions.filter(\.isCompleted) }
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
     /// `sessions` is sorted newest first, so this is the most recent completed one.
     private var lastSession: WorkoutSession? { sessions.first(where: \.isCompleted) }
 
@@ -109,7 +109,7 @@ struct LastSessionSummary: View {
                 }
             }
             ForEach(session.orderedExercises, id: \.persistentModelID) { exercise in
-                let sets = session.sets(for: exercise).map { LoggedSet(weight: $0.weight, reps: $0.reps, rpe: $0.rpe, isWarmup: $0.isWarmup) }
+                let sets = session.sets(for: exercise).map(\.logged)
                 let verdict = ProgressionEngine.verdict(for: sets, config: exercise.config)
                 let topSet = ProgressionEngine.topWorkingWeight(sets).map {
                     "\(Units.weight($0, metric: metric)) × \(sets.filter { !$0.isWarmup }.map { "\($0.reps)" }.joined(separator: ", "))"
@@ -156,7 +156,7 @@ struct LiftRow: View {
                 if let change = status?.change, abs(change) >= 0.05, let first = points.first, let latest = points.last {
                     // A lift younger than four weeks is measured from its first session.
                     let span = latest.date.timeIntervalSince(first.date) >= Double(TrainingReview.liftWindowDays) * 86_400 ? "in 4 weeks" : "since starting"
-                    Text("\(change > 0 ? "+" : "−")\(Units.weight(abs(change), metric: metric)) \(span)")
+                    Text("\(Units.signedWeight(change, metric: metric)) \(span)")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(change > 0 ? Color.green : Color.secondary)
                 }
@@ -236,7 +236,7 @@ struct ExerciseProgressView: View {
     @State private var showingGuide = false
     @State private var editingGoal = false
 
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
 
     enum ChartMode: String, CaseIterable, Identifiable {
         case absolute, relative
@@ -447,13 +447,13 @@ struct ExerciseProgressView: View {
                let earlier = NutritionEngine.value(in: points, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latest.date)!) {
                 let delta = latest.value - earlier.value
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("\(delta >= 0 ? "+" : "")\(Units.weight(delta, metric: metric))")
+                    Text(Units.signedWeight(delta, metric: metric))
                         .bold().monospacedDigit().foregroundStyle(delta >= 0 ? .green : .red)
                     // Same window on the ratio, so a flat lift on a falling bodyweight shows as a gain.
                     if let latestRel = relative.last,
                        let earlierRel = NutritionEngine.value(in: relative, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latestRel.date)!) {
                         let relDelta = latestRel.value - earlierRel.value
-                        Text("\(relDelta >= 0 ? "+" : "")\(Units.number(relDelta, maxFraction: 2))× bodyweight")
+                        Text("\(Units.signed(relDelta) { Units.number($0, maxFraction: 2) })× bodyweight")
                             .font(.subheadline.monospacedDigit()).foregroundStyle(relDelta >= 0 ? .green : .red)
                     }
                 }

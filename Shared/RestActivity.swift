@@ -11,7 +11,6 @@ nonisolated struct RestActivityAttributes: ActivityAttributes {
         var startedAt: Date
         var endsAt: Date
 
-        var totalSeconds: Int { Int(endsAt.timeIntervalSince(startedAt).rounded()) }
         var isDone: Bool { endsAt <= .now }
     }
 

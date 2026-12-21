@@ -63,11 +63,7 @@ struct SetupRestoreView: View {
         } message: {
             Text("Units, goal, profile, rep ranges and the programs the file names are set to what it holds.")
         }
-        .alert("Could not read the file", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .errorAlert("Could not read the file", message: $errorMessage)
     }
 
     private func summary(_ snapshot: SetupSnapshot, _ plan: SetupRestorePlan) -> some View {
@@ -101,14 +97,8 @@ struct SetupRestoreView: View {
     }
 
     private func load(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else {
-            errorMessage = "The file could not be opened."
-            return
-        }
         do {
-            let decoded = try SetupSnapshot.decode(data)
+            let decoded = try SetupSnapshot.decode(PickedFile.data(at: url))
             fileName = url.lastPathComponent
             snapshot = decoded
             plan = SetupBackup.plan(decoded, context: context)

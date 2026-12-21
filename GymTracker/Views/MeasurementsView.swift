@@ -19,7 +19,7 @@ struct MeasurementsView: View {
     @State private var savedNote: String?
     @FocusState private var focused: MeasurementSite?
 
-    private var metric: Bool { settingsList.first?.usesMetric ?? true }
+    private var metric: Bool { settingsList.first?.usesMetric ?? false }
     private var unit: String { metric ? "cm" : "in" }
 
     private func points(_ site: MeasurementSite) -> [DatedValue] {
@@ -239,7 +239,7 @@ struct MeasurementChangeRow: View {
                 Text(Units.length(change.latest.value, metric: metric)).monospacedDigit()
                 if let delta = change.change, let from = change.from, abs(delta) >= 0.05 {
                     let weeks = Int((change.latest.date.timeIntervalSince(from) / (7 * 86_400)).rounded())
-                    Text("\(delta >= 0 ? "+" : "−")\(Units.length(abs(delta), metric: metric)) in \(weeks) week\(weeks == 1 ? "" : "s")")
+                    Text("\(Units.signedLength(delta, metric: metric)) in \(weeks) week\(weeks == 1 ? "" : "s")")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }

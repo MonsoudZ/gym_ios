@@ -91,7 +91,7 @@ final class Exercise {
             .map { entry in
                 let logged = entry.sets
                     .sorted { $0.setNumber < $1.setNumber }
-                    .map { LoggedSet(weight: $0.weight, reps: $0.reps, rpe: $0.rpe, isWarmup: $0.isWarmup) }
+                    .map(\.logged)
                 return SessionResult(date: entry.session.date, sets: logged,
                                      readinessWasLow: entry.session.readiness.isLow(for: muscles),
                                      sessionID: entry.session.id,

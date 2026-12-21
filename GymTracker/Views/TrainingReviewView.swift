@@ -135,7 +135,7 @@ struct TrainingReviewView: View {
 
             Section {
                 if let rate = review.bodyweightRate {
-                    row("Bodyweight trend", value: "\(signed(rate))%/week", detail: "goal \(signed(review.goalRate))%")
+                    row("Bodyweight trend", value: "\(Units.percent(rate))/week", detail: "goal \(Units.percent(review.goalRate))/week")
                 } else {
                     row("Bodyweight trend", value: "No recent weigh-ins", detail: nil)
                 }
@@ -163,7 +163,7 @@ struct TrainingReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(lift.name)
                 if let change = lift.change, let percent = lift.changePercent {
-                    Text("\(change >= 0 ? "+" : "−")\(Units.weight(abs(change), metric: metric)) (\(signed(percent))%)")
+                    Text("\(Units.signedWeight(change, metric: metric)) (\(Units.percent(percent)))")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
@@ -205,9 +205,6 @@ struct TrainingReviewView: View {
         }
     }
 
-    private func signed(_ value: Double) -> String {
-        "\(value >= 0 ? "+" : "−")\(Units.number(abs(value), maxFraction: 2))"
-    }
 }
 
 /// A lift's goal in a list: the target, progress toward it, and roughly when.

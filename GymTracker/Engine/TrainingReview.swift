@@ -73,7 +73,6 @@ nonisolated struct NutritionAdherence: Hashable, Sendable {
     var proteinDaysHit: Int
 
     var proteinFraction: Double { proteinTarget > 0 ? averageProtein / proteinTarget : 0 }
-    var kcalFraction: Double { kcalTarget > 0 ? averageKcal / kcalTarget : 0 }
 }
 
 nonisolated struct ReviewNote: Hashable, Sendable {
@@ -255,7 +254,7 @@ nonisolated struct TrainingReview: Hashable, Sendable {
     }
 
     private static func signed(_ value: Double) -> String {
-        "\(value >= 0 ? "+" : "−")\(Units.number(abs(value), maxFraction: 2))"
+        Units.signed(value) { Units.number($0, maxFraction: 2) }
     }
 }
 

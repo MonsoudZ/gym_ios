@@ -51,11 +51,7 @@ struct WorkoutImportView: View {
             case .failure(let error): errorMessage = error.localizedDescription
             }
         }
-        .alert("Could not read the file", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        .errorAlert("Could not read the file", message: $errorMessage)
     }
 
     // MARK: Sections
@@ -174,14 +170,11 @@ struct WorkoutImportView: View {
     }
 
     private func load(_ url: URL) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else {
-            errorMessage = "The file could not be opened."
-            return
-        }
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            errorMessage = "The file is not text."
+        let text: String
+        do {
+            text = try PickedFile.text(at: url)
+        } catch {
+            errorMessage = error.localizedDescription
             return
         }
         fileName = url.lastPathComponent
