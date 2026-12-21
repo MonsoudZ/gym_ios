@@ -19,6 +19,8 @@ struct WorkoutView: View {
     @State private var showingGuide: Exercise?
     /// Lifts missed in this workout, asked about once it is finished.
     @State private var missedLifts: [Exercise] = []
+    /// The summary of a finished workout, shown after any missed-lift reasons.
+    @State private var showingSummary = false
 
     private var metric: Bool { settingsList.first?.usesMetric ?? true }
 
@@ -135,8 +137,11 @@ struct WorkoutView: View {
         }
         .sheet(item: $showingGuide) { ExerciseGuideSheet(exercise: $0) }
         .sheet(isPresented: Binding(get: { !missedLifts.isEmpty }, set: { if !$0 { missedLifts = [] } }),
-               onDismiss: { dismiss() }) {
+               onDismiss: { showingSummary = true }) {
             MissReasonsSheet(session: session, missed: missedLifts)
+        }
+        .sheet(isPresented: $showingSummary, onDismiss: { dismiss() }) {
+            WorkoutSummaryView(session: session)
         }
         .sheet(item: $swapping) { old in
             SessionExercisePicker(session: session, replacing: old, metric: metric)
@@ -218,7 +223,14 @@ struct WorkoutView: View {
             return ProgressionEngine.verdict(for: sets.map { LoggedSet(weight: $0.weight, reps: $0.reps, rpe: $0.rpe, isWarmup: $0.isWarmup) },
                                              config: exercise.config) == .failed
         } : []
-        if missed.isEmpty { dismiss() } else { missedLifts = missed }
+        // A discarded workout just goes; a finished one gets its summary once any misses are explained.
+        if !hasLoggedSets {
+            dismiss()
+        } else if missed.isEmpty {
+            showingSummary = true
+        } else {
+            missedLifts = missed
+        }
     }
 }
 

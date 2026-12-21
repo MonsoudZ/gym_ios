@@ -1,6 +1,6 @@
 # Gym + Nutrition iOS App — Design Spec
 
-Status: draft for discussion. Nothing here is built yet.
+Status: built. The spec is kept in step with the app; where the two differ, one of them has a bug.
 
 The app has one job: look at what you have actually done, and tell you what to do next.
 Every rule below is tied to the evidence it comes from. Where the evidence is weak or
@@ -317,6 +317,47 @@ Adjustments are capped at 150 kcal per week so one odd week cannot swing the pla
   exercise's own history prescribes. **Skip** drops its unlogged sets. Sets already logged
   stay. A skipped lift leaves no sets, so it gets no verdict and cannot count as a miss.
 
+**After a workout**
+
+- Finishing a workout (after any missed-lift reasons) shows a summary once (`SessionReport`):
+  one sentence leading with what matters most (records broken, else how many lifts progressed,
+  else held or missed), the duration, working sets and total load, then each lift with its
+  verdict, its sets, the e1RM change from its previous session and **next time's prescription**,
+  so the lifter leaves knowing what the next session asks of them.
+- A personal record is one of the three on the History tab (best e1RM, heaviest in rep range,
+  most reps at the top weight) moving to a set in this session. It must beat a set in an earlier
+  session: a lift's first session, or its first set inside the rep range, is a starting point,
+  not a record; equalling a record is not breaking it. A new top weight reads as "Heaviest weight
+  lifted", not as a reps record.
+
+**Weekly review** (`TrainingReview`, top of the Progress tab, one tap to the full screen)
+
+- Workouts per calendar week for the last eight weeks against a weekly target (Settings; by
+  default one per program day), with the streak of weeks that reached it. This week counts
+  toward the streak once it gets there and is drawn lighter until it is over.
+- Each lift trained in the last four weeks as climbing (e1RM up ≥ 0.5% over four weeks, or since
+  its first session for a lift newer than that and at least two weeks old), holding, stalled (the
+  engine's own call, the one the Today tab acts on) or new.
+- The last seven complete days of food against today's targets: average calories and protein over
+  the days logged, and on how many protein reached 90% of target. Bodyweight trend rate against the
+  goal rate.
+- One sentence leads, the first that applies: no workout in 10+ days; last full week under target
+  (not held against a lifter whose history starts inside it); protein under 90% of target over 4+
+  logged days (Morton 2018: the nutrition lever that matters most for muscle); bodyweight trend
+  outside ±0.15%/week of the goal (§3.3's hold band); stalled lifts. With none of them it says what
+  went well. The review changes no prescription or target: it reads what the engines decided.
+
+**Lift goals** (`LiftGoal`, `GoalProjection`)
+
+- A goal is a set the lifter wants to do ("100 kg × 5"), set from a lift's Progress screen. It is
+  **reached** when a working set gets to that weight for those reps; until then progress is the best
+  e1RM of the last four weeks (a deload does not knock it back) against the goal's e1RM, drawn as a
+  dashed line on the e1RM chart.
+- The projection is the least-squares slope of session e1RMs over the last 12 weeks, needing three
+  sessions over three weeks. Flat or falling, or more than two years out, gives no date. It is
+  labelled a best case: gains slow as a lifter gets stronger, and a straight line does not know
+  that. A goal over 10 reps has no e1RM (§2.1) and no projection; it is still reached by a set.
+
 **Progress screens**
 
 - Per lift: e1RM trend line with sessions as dots. 4-week and 12-week change in bold.
@@ -334,7 +375,9 @@ Adjustments are capped at 150 kcal per week so one odd week cannot swing the pla
   lifted. Warm-ups never count. Under them, the last five sessions with their sets and verdicts;
   tapping one opens the session editor, so a mistyped set can be corrected and the record goes
   with it. The trend chart lives on the Progress tab only.
-- Per muscle: weekly hard sets as a bar chart against the 10 / 20 bands.
+- Per lift in the list: latest e1RM, its change over four weeks, and the goal's progress.
+- Per muscle: weekly hard sets as a bar chart against the 10 / 20 bands, averaged over two weeks
+  as the Today tab reads it, so the chart and the Today notes agree on every day of the week.
 - Bodyweight: trend line over raw dots, with the goal slope drawn as a dashed reference
   through the latest trend point over the last four weeks (drawn across a long history it
   dwarfs the trend). The food list and the weigh-in field refer to a chosen day
@@ -376,18 +419,19 @@ Adjustments are capped at 150 kcal per week so one odd week cannot swing the pla
 ## 5. Data model (summary)
 
 ```
-Exercise          id, name, muscles [(muscle, weight)], repRange, increment, setCount, rpeCap, restSeconds
+Exercise          id, name, muscles [(muscle, weight)], repRange, increment, setCount, rpeCap, restSeconds, goal (weight, reps)
 WorkoutSession    id, date, programDayId (+ day name for display), readiness (sleepHours, soreness[muscle], heart reading + baseline)
 ReadinessEntry    date (one per day), sleepHours, soreness[muscle], hrvMs, restingHeartRate, each metric's baseline mean/SD/days   — today's check-in, copied onto the session
 SetEntry          id, sessionId, exerciseId, order, weight, reps, rpe, isWarmup
 BodyweightEntry   date, kg
 IntakeEntry       id, date, name, kcal, protein, carbs, fat, fibre
-Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg
+Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg, weeklySessionTarget
 AdjustmentEntry   date, kcal, trendRate, goalRate, cumulativeAfter, note   — each applied weekly check
 ```
 
 Derived, never stored as truth: e1RM per set, weekly volume per muscle, trend weight,
-TDEE estimate, verdicts, prescriptions. They are recomputed from the entries so a logging
+TDEE estimate, verdicts, prescriptions, personal records, the workout summary, the weekly review
+and goal projections. They are recomputed from the entries so a logging
 correction fixes everything downstream.
 
 ---

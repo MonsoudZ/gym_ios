@@ -1,0 +1,50 @@
+import Foundation
+import SwiftData
+
+/// Builds the weekly review and the post-workout report from what is stored, with the same
+/// inputs the Today plan uses, so a lift the review calls stalled is one the plan is acting on.
+enum ReviewService {
+    static func review(settings: UserSettings, programs: [Program], exercises: [Exercise],
+                       completed: [WorkoutSession], weights: [BodyweightEntry], intake: [IntakeEntry],
+                       asOf: Date = .now) -> TrainingReview {
+        let volume = PlanService.averageWeeklyVolume(completedSessions: completed, asOf: asOf)
+        let liftCutoff = asOf.addingTimeInterval(-Double(TrainingReview.liftWindowDays) * 86_400)
+        var lifts: [LiftStatusInput] = []
+        for exercise in exercises {
+            let history = exercise.sessionResults()
+            guard let last = history.last(where: { ProgressionEngine.topWorkingWeight($0.sets) != nil }),
+                  last.date > liftCutoff else { continue }
+            let stalled = PlanService.prescription(for: exercise, readiness: nil, weeklyVolume: volume,
+                                                   metric: settings.usesMetric).stallAction != nil
+            lifts.append(LiftStatusInput(name: exercise.name, e1RM: e1RMPoints(history), isStalled: stalled, lastTrained: last.date))
+        }
+        let snapshot = NutritionService.snapshot(settings: settings, weights: weights, intake: intake, asOf: asOf)
+        return TrainingReview.compute(sessionDates: completed.map(\.date),
+                                      weeklyTarget: settings.weeklyTarget(in: programs),
+                                      lifts: lifts,
+                                      bodyweightRate: snapshot.trendRatePercentPerWeek,
+                                      goalRate: settings.goalRatePercentPerWeek,
+                                      nutritionDays: intake.map { NutritionDay(date: $0.date, kcal: $0.kcal, protein: $0.protein) },
+                                      kcalTarget: snapshot.targetKcal,
+                                      proteinTarget: snapshot.macros.protein,
+                                      asOf: asOf)
+    }
+
+    /// Best e1RM per session, oldest first.
+    static func e1RMPoints(_ history: [SessionResult]) -> [DatedValue] {
+        history.compactMap { result in OneRepMax.best(from: result.sets).map { DatedValue(date: result.date, value: $0) } }
+    }
+
+    /// Every lift in `session`, against its own history.
+    static func report(for session: WorkoutSession) -> SessionReport {
+        SessionReport(lifts: session.orderedExercises.compactMap { exercise in
+            SessionReport.lift(name: exercise.name, config: exercise.config, history: exercise.sessionResults(), sessionID: session.id)
+        })
+    }
+
+    /// From the start of the workout to the last set ticked done; nil when no set was ticked.
+    static func duration(of session: WorkoutSession) -> TimeInterval? {
+        guard let end = session.sets.compactMap(\.completedAt).max(), end > session.date else { return nil }
+        return end.timeIntervalSince(session.date)
+    }
+}

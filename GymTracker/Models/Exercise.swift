@@ -20,6 +20,9 @@ final class Exercise {
     var startingWeight: Double?
     /// Rest between working sets, started when a set is ticked done (RestRule).
     var restSeconds: Int = RestRule.lightSeconds
+    /// The lifter's goal on this lift, a set to reach (LiftGoal), in kg. Both nil when unset.
+    var goalWeightKg: Double?
+    var goalReps: Int?
     @Relationship(inverse: \SetEntry.exercise) var sets: [SetEntry] = []
 
     init(spec: ExerciseSpec) {
@@ -59,6 +62,17 @@ final class Exercise {
     var config: ExerciseConfig {
         ExerciseConfig(repRangeLow: repRangeLow, repRangeHigh: repRangeHigh, increment: increment,
                        setCount: setCount, rpeCap: rpeCap, startingWeight: startingWeight)
+    }
+
+    var goal: LiftGoal? {
+        get {
+            guard let goalWeightKg, let goalReps, goalWeightKg > 0, goalReps > 0 else { return nil }
+            return LiftGoal(weightKg: goalWeightKg, reps: goalReps)
+        }
+        set {
+            goalWeightKg = newValue?.weightKg
+            goalReps = newValue?.reps
+        }
     }
 
     var primaryMuscle: Muscle? {

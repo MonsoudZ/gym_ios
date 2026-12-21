@@ -106,6 +106,8 @@ final class UserSettings {
     /// A program day picked on the Today tab in place of the next in rotation, until a workout
     /// starts. Stored so the widget shows the same day.
     var chosenDayID: UUID?
+    /// Workouts a week the review counts against. 0 means the active program's number of days.
+    var weeklySessionTarget: Int = 0
 
     var usesAnyHealthReading: Bool { heartReadinessEnabled || sleepFromHealthEnabled || bodyweightFromHealthEnabled }
 
@@ -132,5 +134,11 @@ final class UserSettings {
 
     func activeProgram(in programs: [Program]) -> Program? {
         programs.first { $0.id == activeProgramID } ?? programs.first
+    }
+
+    /// The weekly target the review uses: the lifter's own, or one workout per program day.
+    func weeklyTarget(in programs: [Program]) -> Int {
+        if weeklySessionTarget > 0 { return weeklySessionTarget }
+        return min(7, activeProgram(in: programs)?.days.count ?? 0)
     }
 }

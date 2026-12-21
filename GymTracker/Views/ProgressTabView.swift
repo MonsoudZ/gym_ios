@@ -6,7 +6,17 @@ struct ProgressTabView: View {
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @Query private var settingsList: [UserSettings]
+    @Query(sort: \Program.createdAt) private var programs: [Program]
+    @Query(sort: \BodyweightEntry.date) private var weights: [BodyweightEntry]
+    /// The nutrition snapshot's window, as on the Today tab, so the targets the review checks
+    /// protein against are the ones shown there.
+    @Query private var intake: [IntakeEntry]
     @Environment(\.switchTab) private var switchTab
+
+    init() {
+        let cutoff = Calendar.current.date(byAdding: .day, value: -NutritionService.intakeLookbackDays, to: .now) ?? .distantPast
+        _intake = Query(filter: #Predicate<IntakeEntry> { $0.date >= cutoff })
+    }
 
     private var completed: [WorkoutSession] { sessions.filter(\.isCompleted) }
     private var metric: Bool { settingsList.first?.usesMetric ?? true }
@@ -17,6 +27,17 @@ struct ProgressTabView: View {
         NavigationStack {
             List {
                 if let lastSession {
+                    if let settings = settingsList.first {
+                        let review = ReviewService.review(settings: settings, programs: programs, exercises: exercises,
+                                                          completed: completed, weights: weights, intake: intake)
+                        Section {
+                            NavigationLink { TrainingReviewView(review: review, metric: metric) } label: {
+                                ReviewSummary(review: review)
+                            }
+                        } header: {
+                            Text("This week")
+                        }
+                    }
                     Section {
                         NavigationLink { SessionEditorView(session: lastSession) } label: {
                             LastSessionSummary(session: lastSession, metric: metric)
@@ -27,11 +48,11 @@ struct ProgressTabView: View {
                         Text("Tap to correct a set or delete the workout.")
                     }
                     Section {
-                        VolumeChart(volume: PlanService.weeklyVolume(completedSessions: completed))
+                        VolumeChart(volume: PlanService.averageWeeklyVolume(completedSessions: completed))
                     } header: {
-                        Text("Hard sets per muscle, last 7 days")
+                        Text("Hard sets per muscle per week")
                     } footer: {
-                        Text("Dashed lines mark the evidence-based bands: 10 sets minimum, 20 where returns flatten.")
+                        Text("Averaged over the last two weeks, as the Today tab reads it, so the day of the week does not move it. Dashed lines mark the evidence-based bands: 10 sets minimum, 20 where returns flatten.")
                     }
                     Section("Lifts") {
                         let trained = exercises.filter { $0.sets.contains { $0.session?.isCompleted == true } }
@@ -109,9 +130,32 @@ struct LiftRow: View {
     var metric: Bool
 
     var body: some View {
-        let points = ExerciseProgressView.points(for: exercise)
+        let history = exercise.sessionResults()
+        let points = ReviewService.e1RMPoints(history)
+        let status = TrainingReview.liftStatuses(
+            [LiftStatusInput(name: exercise.name, e1RM: points, isStalled: false, lastTrained: points.last?.date ?? .distantPast)],
+            asOf: .now).first
         HStack {
-            Text(exercise.name)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(exercise.name)
+                if let change = status?.change, abs(change) >= 0.05, let first = points.first, let latest = points.last {
+                    // A lift younger than four weeks is measured from its first session.
+                    let span = latest.date.timeIntervalSince(first.date) >= Double(TrainingReview.liftWindowDays) * 86_400 ? "in 4 weeks" : "since starting"
+                    Text("\(change > 0 ? "+" : "−")\(Units.weight(abs(change), metric: metric)) \(span)")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(change > 0 ? Color.green : Color.secondary)
+                }
+                if let goal = exercise.goal {
+                    let goalStatus = GoalProjection.status(goal: goal, history: history, asOf: .now)
+                    if case .met = goalStatus.outcome {
+                        Label("Goal reached", systemImage: "flag.checkered").font(.caption).foregroundStyle(.green)
+                    } else if let progress = goalStatus.progress {
+                        Label("Goal \(Units.weight(goal.weightKg, metric: metric)) × \(goal.reps) · \(Units.number(progress * 100, maxFraction: 0))%",
+                              systemImage: "flag")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
             Spacer()
             if let latest = points.last {
                 VStack(alignment: .trailing) {
@@ -175,6 +219,7 @@ struct ExerciseProgressView: View {
     @Query(sort: \BodyweightEntry.date) private var weights: [BodyweightEntry]
     @State private var chartMode: ChartMode = .absolute
     @State private var showingGuide = false
+    @State private var editingGoal = false
 
     private var metric: Bool { settingsList.first?.usesMetric ?? true }
 
@@ -199,6 +244,7 @@ struct ExerciseProgressView: View {
         let relative = RelativeStrength.series(e1RM: points, trend: trend)
         let showRelative = chartMode == .relative && relative.count >= 2
         let plotted = showRelative ? relative : points
+        let goalE1RM = exercise.goal?.e1RM
         List {
             Section {
                 if let latest = points.last {
@@ -218,6 +264,15 @@ struct ExerciseProgressView: View {
                             LineMark(x: .value("Date", p.date), y: .value(yLabel, plot(p.value, relative: showRelative)))
                                 .interpolationMethod(.monotone)
                             PointMark(x: .value("Date", p.date), y: .value(yLabel, plot(p.value, relative: showRelative)))
+                        }
+                        // The goal as an e1RM, so the gap to it is visible on the raw chart.
+                        if !showRelative, let goalE1RM {
+                            RuleMark(y: .value("Goal", display(goalE1RM)))
+                                .foregroundStyle(.green)
+                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                                .annotation(position: .top, alignment: .leading) {
+                                    Text("Goal").font(.caption2.weight(.medium)).foregroundStyle(.green)
+                                }
                         }
                         // Deloads get a marker so a dip reads as a decision, not a bad day.
                         ForEach(plotted.filter { deloadDates.contains($0.date) }, id: \.date) { p in
@@ -247,6 +302,8 @@ struct ExerciseProgressView: View {
                 changeRow("4 weeks", points: points, relative: relative, days: 28)
                 changeRow("12 weeks", points: points, relative: relative, days: 84)
             }
+
+            goalSection(history: history)
 
             Section {
                 ForEach(Array(zip(history, annotations)).reversed(), id: \.0.date) { result, note in
@@ -286,6 +343,42 @@ struct ExerciseProgressView: View {
             }
         }
         .sheet(isPresented: $showingGuide) { ExerciseGuideSheet(exercise: exercise) }
+        .sheet(isPresented: $editingGoal) { LiftGoalEditor(exercise: exercise, metric: metric) }
+    }
+
+    /// The lifter's target on this lift, how far there is to go, and when at the recent rate.
+    @ViewBuilder private func goalSection(history: [SessionResult]) -> some View {
+        Section {
+            if let goal = exercise.goal {
+                let status = GoalProjection.status(goal: goal, history: history, asOf: .now)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Goal")
+                    Spacer()
+                    Text("\(Units.weight(goal.weightKg, metric: metric)) × \(goal.reps)").bold().monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                if case .met = status.outcome {
+                    Label("Reached", systemImage: "flag.checkered").foregroundStyle(.green)
+                } else if let progress = status.progress, let current = status.currentE1RM, let target = goal.e1RM {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ProgressView(value: progress)
+                            .tint(.green)
+                        Text("Estimated 1RM \(Units.weight(current, metric: metric)) of \(Units.weight(target, metric: metric))")
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                Text(status.text(formatWeight: { Units.weight($0, metric: metric) }))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Button("Change goal", systemImage: "pencil") { editingGoal = true }
+            } else {
+                Button("Set a goal", systemImage: "flag") { editingGoal = true }
+            }
+        } header: {
+            Text("Goal")
+        } footer: {
+            Text("A set you want to do, like 100 kg × 5. Progress is measured on estimated 1RM; it is reached when a working set gets there.")
+        }
     }
 
     private func display(_ kg: Double) -> Double { metric ? kg : kg * Units.lbPerKg }

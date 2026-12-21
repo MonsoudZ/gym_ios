@@ -115,6 +115,28 @@ private struct SettingsForm: View {
                 Text(settings.repStyle.summary + " Any exercise's range can still be set on its own from a program day; a range you set yourself is kept when this changes.")
             }
 
+            Section {
+                let target = settings.weeklyTarget(in: programs)
+                Stepper(value: Binding(get: { target > 0 ? target : 1 }, set: { settings.weeklySessionTarget = $0 }), in: 1...7) {
+                    HStack {
+                        Text("Workouts per week")
+                        Spacer()
+                        Text(target > 0 ? "\(target)" : "Not set").monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                if settings.weeklySessionTarget > 0 {
+                    let days = settings.activeProgram(in: programs)?.days.count ?? 0
+                    if days > 0 {
+                        Button("Use one per program day (\(min(7, days)))") { settings.weeklySessionTarget = 0 }
+                            .font(.caption)
+                    }
+                }
+            } header: {
+                Text("Weekly target")
+            } footer: {
+                Text("The weekly review on the Progress tab counts workouts against this and keeps a streak of the weeks that reach it. Until you set it, it is one workout per day in your program.")
+            }
+
             Section("Goal") {
                 Picker("Goal", selection: $settings.goal) {
                     ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
