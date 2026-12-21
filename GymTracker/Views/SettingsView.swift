@@ -370,7 +370,11 @@ private struct ProfileNumberField: View {
         HStack {
             Text(label)
             Spacer()
-            TextField(label, text: $text)
+            // Focused, the field starts empty with the current value as its placeholder: typing
+            // replaces the number, and leaving it empty keeps it. Editing in place depended on
+            // where the cursor landed, and a row scrolled back in while focused reset the text
+            // under the cursor, so "30" then "35" became 3530.
+            TextField(formatted(value), text: $text)
                 .keyboardType(fraction > 0 ? .decimalPad : .numberPad)
                 .multilineTextAlignment(.trailing)
                 .font(.body.monospacedDigit())
@@ -379,9 +383,11 @@ private struct ProfileNumberField: View {
                 .accessibilityLabel("\(label) in \(unit)")
             Text(unit).foregroundStyle(.secondary)
         }
-        .onAppear { text = formatted(value) }
+        .onAppear { if !focused { text = formatted(value) } }
         .onChange(of: value) { _, newValue in if !focused { text = formatted(newValue) } }
-        .onChange(of: focused) { _, isFocused in if !isFocused { commit() } }
+        .onChange(of: focused) { _, isFocused in
+            if isFocused { text = "" } else { commit() }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 if focused {
