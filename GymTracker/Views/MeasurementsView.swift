@@ -12,6 +12,7 @@ struct MeasurementsView: View {
     @State private var values: [MeasurementSite: Double] = [:]
     @State private var chartSite: MeasurementSite = .waist
     @State private var savedNote: String?
+    @FocusState private var focused: MeasurementSite?
 
     private var metric: Bool { settingsList.first?.usesMetric ?? true }
     private var unit: String { metric ? "cm" : "in" }
@@ -39,11 +40,17 @@ struct MeasurementsView: View {
                             .multilineTextAlignment(.trailing)
                             .font(.body.monospacedDigit())
                             .frame(width: 80)
+                            .focused($focused, equals: site)
                             .accessibilityLabel("\(site.label) in \(metric ? "centimetres" : "inches")")
                         Text(unit).foregroundStyle(.secondary)
                     }
                 }
-                Button("Save", systemImage: "checkmark") { save() }
+                Button("Save", systemImage: "checkmark") {
+                    // A number field hands its value over when editing ends, so end it first and
+                    // save on the next turn of the run loop, or the last value typed is missed.
+                    focused = nil
+                    DispatchQueue.main.async { save() }
+                }
                 if let savedNote {
                     Text(savedNote).font(.caption).foregroundStyle(.secondary)
                 }
@@ -98,6 +105,12 @@ struct MeasurementsView: View {
         }
         .navigationTitle("Measurements")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { focused = nil }
+            }
+        }
         .onAppear { load() }
         .onChange(of: day) { _, _ in load() }
     }
@@ -128,6 +141,7 @@ struct MeasurementsView: View {
     private func save() {
         let existing = entriesOn(day)
         var saved = 0
+        var removed = 0
         for site in MeasurementSite.allCases {
             let current = existing.first { $0.siteRaw == site.rawValue }
             if let typed = values[site], typed > 0 {
@@ -136,10 +150,14 @@ struct MeasurementsView: View {
                 saved += 1
             } else if let current {
                 context.delete(current)
+                removed += 1
             }
         }
         context.saveOrLog()
-        savedNote = saved == 0 ? "Nothing to save for this day." : "Saved \(saved) measurement\(saved == 1 ? "" : "s")."
+        var parts: [String] = []
+        if saved > 0 { parts.append("Saved \(saved) measurement\(saved == 1 ? "" : "s")") }
+        if removed > 0 { parts.append("\(saved > 0 ? "removed" : "Removed") \(removed)") }
+        savedNote = parts.isEmpty ? "Nothing to save for this day." : parts.joined(separator: ", ") + "."
     }
 
     private func delete(_ date: Date) {
@@ -161,7 +179,7 @@ struct MeasurementChangeRow: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(Units.length(change.latest.value, metric: metric)).monospacedDigit()
-                if let delta = change.change, let from = change.from {
+                if let delta = change.change, let from = change.from, abs(delta) >= 0.05 {
                     let weeks = Int((change.latest.date.timeIntervalSince(from) / (7 * 86_400)).rounded())
                     Text("\(delta >= 0 ? "+" : "−")\(Units.length(abs(delta), metric: metric)) in \(weeks) week\(weeks == 1 ? "" : "s")")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)

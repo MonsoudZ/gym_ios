@@ -2,8 +2,8 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Settings → Data → Import weigh-ins or food: brings a `bodyweight.csv` or `food.csv` from
-/// this app's export back into the store. Nothing is written until the last button.
+/// Settings → Data → Import weigh-ins, food or measurements: brings a `bodyweight.csv`,
+/// `food.csv` or `measurements.csv` from this app's export back into the store. Nothing is written until the last button.
 struct NutritionImportView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -44,7 +44,7 @@ struct NutritionImportView: View {
 
     private var howToSection: some View {
         Section {
-            Button(parsed == nil ? "Choose bodyweight.csv or food.csv" : "Choose a different file", systemImage: "doc.badge.plus") {
+            Button(parsed == nil ? "Choose a file from Export to CSV" : "Choose a different file", systemImage: "doc.badge.plus") {
                 showingPicker = true
             }
         } header: {

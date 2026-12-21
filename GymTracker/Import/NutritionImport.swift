@@ -101,7 +101,9 @@ nonisolated enum NutritionImportParser {
                 result.weighIns.append(ImportedWeighIn(day: date, kg: kg, fromHealth: source == "health"))
             case .measurements:
                 let cm = CSVTable.number(table.value(row, "cm")) ?? CSVTable.number(table.value(row, "in")).map { $0 * Units.cmPerInch }
-                guard let site = table.value(row, "site").flatMap(MeasurementSite.init(rawValue:)), let cm, cm > 0 else {
+                // A hand-edited file may say "Waist"; the export writes "waist".
+                let siteText = (table.value(row, "site") ?? "").lowercased()
+                guard let site = MeasurementSite.allCases.first(where: { $0.rawValue.lowercased() == siteText }), let cm, cm > 0 else {
                     result.skippedRows += 1
                     continue
                 }
