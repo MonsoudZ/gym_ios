@@ -40,7 +40,7 @@ struct MuscleVolumeHistoryView: View {
                         .accessibilityElement(children: .combine)
                     }
                 } footer: {
-                    Text("Working sets, weighted by how much each exercise trains the muscle (bench counts 1 for chest, 0.5 for triceps). This week is drawn lighter: it is not over. The bands are practical heuristics, not hard limits; some people grow well above 20.")
+                    Text("Working sets, weighted by how much each exercise trains the muscle (bench: 1 for chest, 0.5 for triceps). This week is lighter: it isn't over. The bands are guides, not limits.")
                 }
             } else {
                 Text("No working sets in the last 12 weeks.").foregroundStyle(.secondary)

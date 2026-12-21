@@ -38,7 +38,7 @@ struct WorkoutImportView: View {
                 }
             }
         }
-        .navigationTitle("Import workouts")
+        .navigationTitle("Import from Strong or Hevy")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             guard !unitSeeded else { return }
@@ -64,7 +64,7 @@ struct WorkoutImportView: View {
         } header: {
             Text("File")
         } footer: {
-            Text("Strong: Profile → Settings → Export data. Hevy: Profile → Settings → Export & import data → Export workouts. Both give a CSV with one row per set. Workouts come in as finished sessions, so the Progress tab and personal records include them. Importing the same file twice adds nothing.")
+            Text("Strong: Profile › Settings › Export data. Hevy: Profile › Settings › Export & import data › Export workouts. Importing the same file twice adds nothing.")
         }
     }
 

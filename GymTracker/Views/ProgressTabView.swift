@@ -67,7 +67,7 @@ struct ProgressTabView: View {
                     } header: {
                         Text("Hard sets per muscle per week")
                     } footer: {
-                        Text("Averaged over the last two weeks, as the Today tab reads it, so the day of the week does not move it. Dashed lines mark the evidence-based bands: 10 sets minimum, 20 where returns flatten.")
+                        Text("Two-week average, as the Today tab reads it. Dashed lines: 10 sets minimum, 20 where returns flatten.")
                     }
                     Section("Lifts") {
                         let trained = exercises.filter { $0.sets.contains { $0.session?.isCompleted == true } }
@@ -194,7 +194,7 @@ struct VolumeChart: View {
 
     var body: some View {
         if rows.isEmpty {
-            Text("No completed sessions in the last 7 days.").foregroundStyle(.secondary)
+            Text("No completed sessions in the last two weeks.").foregroundStyle(.secondary)
         } else {
             Chart {
                 ForEach(rows, id: \.muscle) { row in
@@ -309,7 +309,7 @@ struct ExerciseProgressView: View {
                 Text("Estimated 1RM")
             } footer: {
                 Text(showRelative
-                     ? "Epley e1RM divided by your trend bodyweight on the day. Rising while you cut means strength is being kept."
+                     ? "Epley e1RM divided by your trend bodyweight on the day."
                      : "Epley formula from your best set of 10 reps or fewer each session.")
             }
 
@@ -330,7 +330,7 @@ struct ExerciseProgressView: View {
                                 VerdictBadge(verdict: note.verdict)
                             }
                             Text(result.sets.filter { !$0.isWarmup }
-                                .map { "\(Units.weight($0.weight, metric: metric)) × \($0.reps)\($0.rpe.map { " @\(Units.number($0))" } ?? "")" }
+                                .map { "\(Units.weight($0.weight, metric: metric)) × \($0.reps)\($0.rpe.map { " RPE \(Units.number($0))" } ?? "")" }
                                 .joined(separator: "  ·  "))
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             MissReasonLabel(annotation: note)
@@ -414,7 +414,7 @@ struct ExerciseProgressView: View {
                     Text(RelativeStrength.label(relative.value))
                         .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 } else {
-                    Text("Log a bodyweight to see this per kg")
+                    Text("Log a weigh-in to see it against bodyweight")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }

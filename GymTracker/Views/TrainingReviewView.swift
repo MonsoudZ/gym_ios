@@ -141,9 +141,9 @@ struct TrainingReviewView: View {
                 }
                 if let food = review.nutrition {
                     row("Calories", value: "\(Units.number(food.averageKcal, maxFraction: 0)) kcal/day",
-                        detail: "target \(Units.number(food.kcalTarget, maxFraction: 0))")
+                        detail: "target \(Units.number(food.kcalTarget, maxFraction: 0)) kcal")
                     row("Protein", value: "\(Units.number(food.averageProtein, maxFraction: 0)) g/day",
-                        detail: "target \(Units.number(food.proteinTarget, maxFraction: 0))")
+                        detail: "target \(Units.number(food.proteinTarget, maxFraction: 0)) g")
                     row("Protein target hit", value: "\(food.proteinDaysHit) of \(food.loggedDays) logged days")
                 } else {
                     row("Food", value: "Nothing logged in the last 7 days")

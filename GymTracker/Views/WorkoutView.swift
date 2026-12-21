@@ -81,7 +81,10 @@ struct WorkoutView: View {
                         exerciseMenu(exercise, hasLoggedSets: exerciseSets.contains { $0.reps > 0 })
                     }
                 } footer: {
-                    Text("\(exercise.notes.map { "\($0)\n" } ?? "")Target \(exercise.repRangeLow)–\(exercise.repRangeHigh) reps, RPE \(Units.number(exercise.rpeCap)) or below. Rest \(RestRule.label(exercise.restSeconds)). Swipe a set right to mark it a warm-up; warm-ups never count as volume.")
+                    // The swipe hint once, under the first lift, not repeated under every one.
+                    let isFirst = exercise.persistentModelID == session.orderedExercises.first?.persistentModelID
+                    Text("\(exercise.notes.map { "\($0)\n" } ?? "")\(exercise.repRangeLow)–\(exercise.repRangeHigh) reps · RPE \(Units.number(exercise.rpeCap)) or below · rest \(RestRule.label(exercise.restSeconds))"
+                         + (isFirst ? "\nSwipe a set right to mark it a warm-up; warm-ups don't count as volume." : ""))
                 }
             }
             Section("Notes") {

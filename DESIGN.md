@@ -479,8 +479,8 @@ correction fixes everything downstream.
   uses Hevy's column layout with ISO 8601 times and kilograms, so the app's own importer reads
   it back on a new phone with every set, warm-up flag, RPE and note; brought back onto the same
   phone it adds nothing (a workout with the same start time and name is the same workout).
-  The weigh-in, food and measurement files import back too (Settings → Data → Import weigh-ins,
-  food or measurements): a day that already has a weigh-in, or a reading for a site, keeps it, and
+  The weigh-in, food and measurement files import back too (Settings → Data → Import nutrition
+  data): a day that already has a weigh-in, or a reading for a site, keeps it, and
   a food entry already there at the same minute with the same name and calories is not added again.
 - Weekly backup (`AutoBackup`, `BackupSchedule`, on by default): when the app opens and the newest
   backup is seven or more days old, the same CSV files are written to Documents/Backups/<date>,

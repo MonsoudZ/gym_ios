@@ -142,7 +142,7 @@ private struct SettingsForm: View {
             } header: {
                 Text("Weekly target")
             } footer: {
-                Text("The weekly review on the Progress tab counts workouts against this and keeps a streak of the weeks that reach it. Until you set it, it is one workout per day in your program.")
+                Text("What the weekly review counts against. Not set: one per program day.")
             }
 
             Section("Goal") {
@@ -236,7 +236,7 @@ private struct SettingsForm: View {
             } header: {
                 Text("Reminders")
             } footer: {
-                Text("A nudge at that time on days when today's weight or food is still missing. The calorie target becomes adaptive faster when both are logged every day.")
+                Text("Only on days when today's weight or food is still missing. Logging both daily makes the calorie target adaptive sooner.")
             }
             .onChange(of: settings.remindersEnabled) { _, on in
                 Task {
@@ -266,7 +266,7 @@ private struct SettingsForm: View {
             } header: {
                 Text("Health")
             } footer: {
-                Text("Heart rate reads HRV and resting heart rate; a morning clearly below your own 7-day baseline makes today 5% lighter, the same as short sleep or soreness, and never heavier. Sleep fills last night's hours on the check-in; what you type wins. Bodyweight fills days you did not weigh in here, from the last \(HealthService.bodyweightLookbackDays) days. Finished workouts are saved as strength training.")
+                Text("A morning well off your 7-day heart baseline makes today 5% lighter, never heavier. Sleep and bodyweight fill in what you haven't typed; what you type wins.")
             }
             .disabled(!healthAvailable)
             .onChange(of: settings.heartReadinessEnabled) { _, on in healthToggled(on) { settings.heartReadinessEnabled = false } }
@@ -277,12 +277,12 @@ private struct SettingsForm: View {
             Section {
                 Button("Export to CSV", systemImage: "square.and.arrow.up") { export() }
                 NavigationLink("Import from Strong or Hevy") { WorkoutImportView() }
-                NavigationLink("Import weigh-ins, food or measurements") { NutritionImportView() }
+                NavigationLink("Import nutrition data") { NutritionImportView() }
                 NavigationLink("Restore programs, goals and settings") { SetupRestoreView() }
             } header: {
                 Text("Data")
             } footer: {
-                Text("Export writes workouts, weigh-ins, food, measurements, readiness and weekly checks as CSV files, and your programs, exercise settings, lift goals and Settings as setup.json. All but readiness and weekly checks restore into this app, so the export is also a backup.")
+                Text("Everything as CSV files, plus setup.json for programs, goals and settings. They restore into this app, so an export is also a backup.")
             }
 
             Section {
@@ -301,7 +301,7 @@ private struct SettingsForm: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Once a week, when the app opens, the export is saved to Files → On My iPhone → GymTracker → Backups, keeping the last \(BackupSchedule.keep). That folder is included in your iPhone's iCloud or computer backup, so a lost phone costs at most a week. To restore on a new phone: Restore programs, goals and settings from setup.json first, then import workouts.csv and the other files.")
+                Text("Saved weekly to Files › On My iPhone › GymTracker › Backups (the last \(BackupSchedule.keep) are kept), which your iPhone's own backup includes. On a new phone, restore setup.json first, then import the CSV files.")
             }
             .onAppear { lastBackup = AutoBackup.lastBackup }
         }

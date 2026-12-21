@@ -62,7 +62,7 @@ struct FoodSearchView: View {
                     } header: {
                         Text("Your meals")
                     } footer: {
-                        Text("Swipe a meal to delete it. Save a new one from Nutrition, under Logged today.")
+                        Text("Swipe a meal to delete it. Save a new one from Nutrition, under Food.")
                     }
                 }
                 Section {
@@ -121,7 +121,7 @@ struct FoodSearchView: View {
                     Button("Create a food", systemImage: "plus.circle") { creating = true }
                     Button("Quick entry, just the totals", systemImage: "square.and.pencil") { showManual = true }
                 } footer: {
-                    Text("Create a food from its label, with a serving, cup or piece weight, and it stays under Your foods. Quick entry logs one amount and keeps nothing.")
+                    Text("A food you create is kept under Your foods. Quick entry logs one amount and keeps nothing.")
                 }
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search foods")
@@ -309,7 +309,7 @@ struct LogFoodView: View {
             .navigationTitle("Log food")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Back") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Log") { log() }.disabled(grams <= 0) }
                 ToolbarItemGroup(placement: .keyboard) {
                     if quantityFocused {

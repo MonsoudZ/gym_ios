@@ -4,9 +4,11 @@ import SwiftData
 /// "Why was it missed?" for one lift. "No reason" is an ordinary miss and counts as one.
 struct MissReasonPicker: View {
     @Binding var reason: MissReason?
+    /// The row's label: the lift's name where several are listed together.
+    var title = "Why was it missed?"
 
     var body: some View {
-        Picker("Why was it missed?", selection: $reason) {
+        Picker(title, selection: $reason) {
             Text("No reason").tag(MissReason?.none)
             ForEach(MissReason.allCases, id: \.self) { reason in
                 Text(reason.label + (reason.excusesTheMiss ? " · doesn't count" : "")).tag(MissReason?.some(reason))
@@ -30,15 +32,15 @@ struct MissReasonsSheet: View {
                 Section {
                     ForEach(missed, id: \.persistentModelID) { exercise in
                         MissReasonPicker(reason: Binding(get: { session.missReason(for: exercise) },
-                                                         set: { session.setMissReason($0, for: exercise) }))
+                                                         set: { session.setMissReason($0, for: exercise) }),
+                                         title: exercise.name)
                             .pickerStyle(.navigationLink)
-                            .overlay(alignment: .leading) { EmptyView() }
                             .accessibilityLabel("Why was \(exercise.name) missed?")
                     }
                 } header: {
-                    Text(missed.count == 1 ? "\(missed[0].name) was missed" : "\(missed.count) lifts were missed")
+                    Text(missed.count == 1 ? "\(missed[0].name) was missed. Why?" : "\(missed.count) lifts were missed. Why?")
                 } footer: {
-                    Text("A reason that was not about the load (sick or injured, out of time, equipment busy) leaves the session out of that lift's stall count. Feeling weak, short sleep and technique count like any miss. You can change this later from the session.")
+                    Text("Sick or injured, out of time and equipment busy don't count toward a stall. You can change this later from the session.")
                 }
             }
             .navigationTitle("Missed lifts")

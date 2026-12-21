@@ -259,7 +259,7 @@ struct NutritionView: View {
         } header: {
             Text("Measurements")
         } footer: {
-            Text("The scale can't tell muscle from fat; the tape helps. On a gain, weight rising while the waist holds steady points to lean tissue; a waist climbing with it suggests easing the rate. A guide, not a body-fat measurement.")
+            Text("The scale can't tell muscle from fat; the tape shows where the weight is going. A guide, not a body-fat measurement.")
         }
     }
 
@@ -276,7 +276,7 @@ struct NutritionView: View {
                 let kcal = entries.reduce(0) { $0 + $1.kcal }
                 let protein = entries.reduce(0) { $0 + $1.protein }
                 LabeledContent("Day total") {
-                    Text("\(Units.number(kcal, maxFraction: 0)) kcal · P \(Units.number(protein, maxFraction: 0))").monospacedDigit()
+                    Text("\(Units.number(kcal, maxFraction: 0)) kcal · \(Units.number(protein, maxFraction: 0)) g protein").monospacedDigit()
                 }
                 .font(.subheadline)
             }
@@ -284,7 +284,7 @@ struct NutritionView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(entry.name)
-                        Text("\(entry.portionLabel.map { "\($0) · " } ?? "")\(entry.grams.map { "\(Units.number($0, maxFraction: 0)) g · " } ?? "")P \(Units.number(entry.protein, maxFraction: 0)) · C \(Units.number(entry.carbs, maxFraction: 0)) · F \(Units.number(entry.fat, maxFraction: 0))")
+                        Text("\(entry.portionLabel.map { "\($0) · " } ?? "")\(entry.grams.map { "\(Units.number($0, maxFraction: 0)) g · " } ?? "")P \(Units.number(entry.protein, maxFraction: 0)) g · C \(Units.number(entry.carbs, maxFraction: 0)) g · F \(Units.number(entry.fat, maxFraction: 0)) g")
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                     }
                     Spacer()
