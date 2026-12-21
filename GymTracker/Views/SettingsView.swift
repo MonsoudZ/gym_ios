@@ -30,6 +30,9 @@ private struct SettingsForm: View {
     var programs: [Program]
     @State private var exportFiles: ExportFiles?
     @State private var exportError: String?
+    /// Read from disk when the form appears and after "Back up now".
+    @State private var lastBackup: Date?
+    @State private var backupMessage: String?
     @Query(sort: \BodyweightEntry.date) private var weights: [BodyweightEntry]
     /// The trend weight, as the Nutrition tab uses it, so the protein grams here match.
     private var currentWeightKg: Double {
@@ -269,12 +272,32 @@ private struct SettingsForm: View {
             Section {
                 Button("Export to CSV", systemImage: "square.and.arrow.up") { export() }
                 NavigationLink("Import from Strong or Hevy") { WorkoutImportView() }
-                NavigationLink("Import weigh-ins or food") { NutritionImportView() }
+                NavigationLink("Import weigh-ins, food or measurements") { NutritionImportView() }
             } header: {
                 Text("Data")
             } footer: {
-                Text("Export writes workouts, weigh-ins, food, readiness and weekly checks as CSV files. The workouts, weigh-in and food files import back into this app, so the export is also a backup.")
+                Text("Export writes workouts, weigh-ins, food, measurements, readiness and weekly checks as CSV files. The workouts, weigh-in, food and measurement files import back into this app, so the export is also a backup.")
             }
+
+            Section {
+                Toggle("Weekly backup", isOn: $settings.autoBackupEnabled)
+                HStack {
+                    Text("Last backup")
+                    Spacer()
+                    Text(lastBackup.map { $0.formatted(.dateTime.day().month(.abbreviated).year()) } ?? "None yet")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                Button("Back up now", systemImage: "externaldrive.badge.checkmark") { backUpNow() }
+                if let backupMessage {
+                    Text(backupMessage).font(.caption).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("Backup")
+            } footer: {
+                Text("Once a week, when the app opens, the export is saved to Files → On My iPhone → GymTracker → Backups, keeping the last \(BackupSchedule.keep). That folder is included in your iPhone's iCloud or computer backup, so a lost phone costs at most a week. To restore, import the files from Settings → Data.")
+            }
+            .onAppear { lastBackup = AutoBackup.lastBackup }
         }
         .sheet(item: $exportFiles) { files in
             ShareSheet(items: files.urls)
@@ -284,6 +307,16 @@ private struct SettingsForm: View {
         } message: {
             Text(exportError ?? "")
         }
+    }
+
+    private func backUpNow() {
+        do {
+            let urls = try AutoBackup.run(context: context)
+            backupMessage = urls.isEmpty ? "There is nothing logged yet." : "Saved \(urls.count) file\(urls.count == 1 ? "" : "s")."
+        } catch {
+            backupMessage = "Backup failed: \(error.localizedDescription)"
+        }
+        lastBackup = AutoBackup.lastBackup
     }
 
     private func export() {

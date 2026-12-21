@@ -29,6 +29,13 @@ nonisolated enum Units {
         metric ? "\(number(kg)) kg" : "\(number(kg * lbPerKg)) lb"
     }
 
+    /// Tape measurements are stored in cm and shown in cm or inches.
+    static func displayLength(_ cm: Double, metric: Bool) -> Double { metric ? cm : cm / cmPerInch }
+
+    static func length(_ cm: Double, metric: Bool) -> String {
+        metric ? "\(number(cm)) cm" : "\(number(cm / cmPerInch, maxFraction: 2)) in"
+    }
+
     static func number(_ value: Double, maxFraction: Int = 1) -> String {
         value.formatted(.number.precision(.fractionLength(0...maxFraction)))
     }

@@ -49,6 +49,7 @@ struct ProgressTabView: View {
                     }
                     Section {
                         VolumeChart(volume: PlanService.averageWeeklyVolume(completedSessions: completed))
+                        NavigationLink("Week by week, per muscle") { MuscleVolumeHistoryView() }
                     } header: {
                         Text("Hard sets per muscle per week")
                     } footer: {

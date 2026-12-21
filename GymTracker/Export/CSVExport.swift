@@ -52,6 +52,16 @@ enum CSVExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    static let measurementsHeader = ["date", "site", "cm", "in"]
+
+    static func measurements(_ entries: [MeasurementEntry]) -> String {
+        var lines = [line(measurementsHeader)]
+        for entry in entries.sorted(by: { ($0.date, $0.siteRaw) < ($1.date, $1.siteRaw) }) {
+            lines.append(line([day(entry.date), entry.siteRaw, number(entry.cm), number(entry.cm / Units.cmPerInch)]))
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
     static let readinessHeader = ["date", "sleep_hours", "sleep_source", "sore_muscles", "hrv_ms", "resting_heart_rate"]
 
     static func readiness(_ entries: [ReadinessEntry]) -> String {
@@ -78,11 +88,13 @@ enum CSVExport {
 
     // MARK: Files
 
-    /// Writes every file into a fresh folder in the temporary directory and returns their URLs,
-    /// ready for the share sheet. Empty tables are left out.
-    static func writeFiles(context: ModelContext, now: Date = .now) throws -> [URL] {
+    /// Writes every file into a fresh folder and returns their URLs: by default one in the
+    /// temporary directory, ready for the share sheet; the automatic backup passes its own.
+    /// Empty tables are left out.
+    static func writeFiles(context: ModelContext, now: Date = .now, into destination: URL? = nil) throws -> [URL] {
         let stamp = now.formatted(.iso8601.year().month().day().dateSeparator(.dash))
-        let folder = FileManager.default.temporaryDirectory.appending(path: "GymTracker export \(stamp)", directoryHint: .isDirectory)
+        let folder = destination
+            ?? FileManager.default.temporaryDirectory.appending(path: "GymTracker export \(stamp)", directoryHint: .isDirectory)
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
@@ -91,6 +103,7 @@ enum CSVExport {
         let intake = try context.fetch(FetchDescriptor<IntakeEntry>())
         let readinessEntries = try context.fetch(FetchDescriptor<ReadinessEntry>())
         let adjustmentEntries = try context.fetch(FetchDescriptor<AdjustmentEntry>())
+        let measurementEntries = try context.fetch(FetchDescriptor<MeasurementEntry>())
 
         let tables: [(name: String, text: String, rows: Int)] = [
             ("workouts.csv", workouts(sessions), sessions.filter(\.isCompleted).count),
@@ -98,6 +111,7 @@ enum CSVExport {
             ("food.csv", food(intake), intake.count),
             ("readiness.csv", readiness(readinessEntries), readinessEntries.count),
             ("adjustments.csv", adjustments(adjustmentEntries), adjustmentEntries.count),
+            ("measurements.csv", measurements(measurementEntries), measurementEntries.count),
         ]
         var urls: [URL] = []
         for table in tables where table.rows > 0 {

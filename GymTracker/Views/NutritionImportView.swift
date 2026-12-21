@@ -27,7 +27,7 @@ struct NutritionImportView: View {
                 }
             }
         }
-        .navigationTitle("Import weigh-ins or food")
+        .navigationTitle("Import weigh-ins, food or measurements")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $showingPicker, allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]) { result in
             switch result {
@@ -50,7 +50,7 @@ struct NutritionImportView: View {
         } header: {
             Text("File")
         } footer: {
-            Text("The files Export to CSV writes. A day that already has a weigh-in keeps it; a food entry already here is not added again. Importing the same file twice adds nothing.")
+            Text("The files Export to CSV writes: bodyweight.csv, food.csv or measurements.csv. A day that already has a weigh-in, or a reading for a site, keeps it; a food entry already here is not added again. Importing the same file twice adds nothing.")
         }
     }
 

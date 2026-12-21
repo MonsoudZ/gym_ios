@@ -34,6 +34,9 @@ targets:
         NSHealthShareUsageDescription: Reads heart rate variability and resting heart rate so a morning well below your usual can make today's lifts a little lighter, last night's sleep for the readiness check-in, and bodyweight for days you did not weigh in here. Each is read only after you turn it on in Settings.
         NSHealthUpdateUsageDescription: Saves each finished workout to Health as strength training, when turned on in Settings.
         NSSupportsLiveActivities: true
+        # The weekly backup lives in Documents; these show it in Files → On My iPhone → GymTracker.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
           - CFBundleURLName: com.monsoudzanaty.GymTracker

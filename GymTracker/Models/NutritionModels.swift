@@ -108,6 +108,8 @@ final class UserSettings {
     var chosenDayID: UUID?
     /// Workouts a week the review counts against. 0 means the active program's number of days.
     var weeklySessionTarget: Int = 0
+    /// Writes the CSV export to the app's folder in Files once a week (AutoBackup).
+    var autoBackupEnabled: Bool = true
 
     var usesAnyHealthReading: Bool { heartReadinessEnabled || sleepFromHealthEnabled || bodyweightFromHealthEnabled }
 

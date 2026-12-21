@@ -64,6 +64,19 @@ enum PlanService {
         return totals.mapValues { $0 / (spanDays / 7) }
     }
 
+    /// Hard sets per muscle in each of the last `weeks` calendar weeks, oldest first.
+    static func weeklyVolumeHistory(completedSessions: [WorkoutSession], weeks: Int = 12, asOf: Date = .now) -> [WeeklyVolume] {
+        let start = Calendar.current.date(byAdding: .day, value: -7 * (weeks + 1), to: asOf) ?? .distantPast
+        var sets: [DatedVolumeSet] = []
+        for session in completedSessions where session.date > start && session.date <= asOf {
+            for set in session.sets where set.reps > 0 {
+                guard let exercise = set.exercise else { continue }
+                sets.append(DatedVolumeSet(date: session.date, set: VolumeSet(muscles: exercise.muscles, isWarmup: set.isWarmup)))
+            }
+        }
+        return VolumeTracker.weeklyHistory(sets, weeks: weeks, asOf: asOf)
+    }
+
     /// Hard sets per muscle that `exercises` will add today if every planned set is done.
     static func plannedVolume(for exercises: [Exercise]) -> [Muscle: Double] {
         let sets = exercises.flatMap { exercise in

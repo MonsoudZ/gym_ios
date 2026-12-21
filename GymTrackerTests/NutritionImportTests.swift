@@ -13,7 +13,7 @@ final class NutritionImportTests: XCTestCase {
         let schema = Schema([
             Exercise.self, WorkoutSession.self, SetEntry.self,
             BodyweightEntry.self, IntakeEntry.self, UserSettings.self, FoodItem.self,
-            Program.self, ProgramDay.self, ReadinessEntry.self, AdjustmentEntry.self, SavedMeal.self,
+            Program.self, ProgramDay.self, ReadinessEntry.self, AdjustmentEntry.self, SavedMeal.self, MeasurementEntry.self,
         ])
         let container = try ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         self.container = container
@@ -55,6 +55,35 @@ final class NutritionImportTests: XCTestCase {
         XCTAssertEqual(file.foods[1].name, "Apple")
         XCTAssertNil(file.foods[1].grams)
         XCTAssertEqual(file.foods[1].date, lunch.addingTimeInterval(3600))
+    }
+
+    @MainActor
+    func testMeasurementsRoundTripThroughTheExport() throws {
+        _ = try makeContext()
+        let entries = [MeasurementEntry(date: day(-7), site: .waist, cm: 84.5), MeasurementEntry(date: day(-7), site: .upperArm, cm: 38.2)]
+        let file = try NutritionImportParser.parse(CSVExport.measurements(entries))
+        XCTAssertEqual(file.kind, .measurements)
+        XCTAssertEqual(Set(file.measurements), [ImportedMeasurement(day: day(-7), site: .waist, cm: 84.5),
+                                                ImportedMeasurement(day: day(-7), site: .upperArm, cm: 38.2)])
+        // Inches only, an unknown site and a missing number.
+        let typed = try NutritionImportParser.parse("date,site,in\n2026-10-20,waist,33\n2026-10-20,ankle,9\n2026-10-20,neck,\n")
+        XCTAssertEqual(typed.measurements.count, 1)
+        XCTAssertEqual(typed.measurements[0].cm, 33 * Units.cmPerInch, accuracy: 1e-9)
+        XCTAssertEqual(typed.skippedRows, 2)
+    }
+
+    @MainActor
+    func testMeasurementsAlreadyLoggedAreKept() throws {
+        let context = try makeContext()
+        context.insert(MeasurementEntry(date: day(-7), site: .waist, cm: 84))
+        let file = try NutritionImportParser.parse(CSVExport.measurements([
+            MeasurementEntry(date: day(-7), site: .waist, cm: 90), MeasurementEntry(date: day(-7), site: .hips, cm: 100),
+        ]))
+        XCTAssertEqual(NutritionImportService.alreadyPresent(file, context: context), 1)
+        XCTAssertEqual(NutritionImportService.apply(file, context: context), .init(added: 1, skipped: 1))
+        let waist = try context.fetch(FetchDescriptor<MeasurementEntry>()).filter { $0.siteRaw == "waist" }
+        XCTAssertEqual(waist.map(\.cm), [84], "the reading already here wins")
+        XCTAssertEqual(NutritionImportService.apply(file, context: context), .init(added: 0, skipped: 2), "twice adds nothing")
     }
 
     func testPoundsOnlyDecimalCommasMissingTimesAndBadRows() throws {

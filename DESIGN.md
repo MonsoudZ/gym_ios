@@ -269,6 +269,17 @@ Adjustments are capped at 150 kcal per week so one odd week cannot swing the pla
 | Maintain | 0 | |
 | Lean gain | +0.25%/week (max +0.5%) | Faster than this is mostly fat in trained lifters. |
 
+### 3.6 Body measurements
+
+The scale cannot tell muscle from fat, which matters most on a lean gain. Tape measurements
+(waist, hips, chest, upper arm, thigh, neck) are logged from the Nutrition tab, at most one per
+site per day, with a fixed spot for each so readings are comparable. Each site shows its latest
+reading and its change over four weeks (from its first reading for a site measured for two to four
+weeks), unsmoothed since readings are weekly at most. The waist's change is shown beside the trend
+weight's over the same dates ("weight +1.0 kg, waist +0.3 cm"). *Design note: waist girth is a
+rough proxy for abdominal fat; reading "weight up, waist steady" as lean gain is a coaching
+heuristic, not a measured threshold, so the app states the two changes and draws no verdict.*
+
 ---
 
 ## 4. What the app shows (readability)
@@ -378,6 +389,9 @@ Adjustments are capped at 150 kcal per week so one odd week cannot swing the pla
 - Per lift in the list: latest e1RM, its change over four weeks, and the goal's progress.
 - Per muscle: weekly hard sets as a bar chart against the 10 / 20 bands, averaged over two weeks
   as the Today tab reads it, so the chart and the Today notes agree on every day of the week.
+  "Week by week" opens one muscle's last 12 calendar weeks against the same bands, its average
+  over the full weeks since it was first trained, and how many weeks sat inside the band, so a
+  muscle that has been under the minimum for a month shows as a pattern rather than a snapshot.
 - Bodyweight: trend line over raw dots, with the goal slope drawn as a dashed reference
   through the latest trend point over the last four weeks (drawn across a long history it
   dwarfs the trend). The food list and the weigh-in field refer to a chosen day
@@ -424,8 +438,9 @@ WorkoutSession    id, date, programDayId (+ day name for display), readiness (sl
 ReadinessEntry    date (one per day), sleepHours, soreness[muscle], hrvMs, restingHeartRate, each metric's baseline mean/SD/days   — today's check-in, copied onto the session
 SetEntry          id, sessionId, exerciseId, order, weight, reps, rpe, isWarmup
 BodyweightEntry   date, kg
+MeasurementEntry  date, site, cm   — at most one per site per day
 IntakeEntry       id, date, name, kcal, protein, carbs, fat, fibre
-Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg, weeklySessionTarget
+Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg, weeklySessionTarget, autoBackupEnabled
 AdjustmentEntry   date, kcal, trendRate, goalRate, cumulativeAfter, note   — each applied weekly check
 ```
 
@@ -451,9 +466,15 @@ correction fixes everything downstream.
   uses Hevy's column layout with ISO 8601 times and kilograms, so the app's own importer reads
   it back on a new phone with every set, warm-up flag, RPE and note; brought back onto the same
   phone it adds nothing (a workout with the same start time and name is the same workout).
-  The weigh-in and food files import back too (Settings → Data → Import weigh-ins or food): a
-  day that already has a weigh-in keeps it, and a food entry already there at the same minute
-  with the same name and calories is not added again.
+  The weigh-in, food and measurement files import back too (Settings → Data → Import weigh-ins,
+  food or measurements): a day that already has a weigh-in, or a reading for a site, keeps it, and
+  a food entry already there at the same minute with the same name and calories is not added again.
+- Weekly backup (`AutoBackup`, `BackupSchedule`, on by default): when the app opens and the newest
+  backup is seven or more days old, the same CSV files are written to Documents/Backups/<date>,
+  which the Files app shows under On My iPhone → GymTracker, and the oldest past eight are
+  removed. Documents is part of the phone's iCloud or computer backup, so losing the phone costs
+  at most a week. Settings shows the last backup and can run one now. Lift goals and settings are
+  not in the files.
 
 ---
 

@@ -5,12 +5,19 @@ import SwiftData
 nonisolated enum NutritionImportKind: String, Sendable {
     case bodyweight = "Weigh-ins"
     case food = "Food"
+    case measurements = "Measurements"
 }
 
 nonisolated struct ImportedWeighIn: Hashable, Sendable {
     var day: Date   // start of day
     var kg: Double
     var fromHealth: Bool
+}
+
+nonisolated struct ImportedMeasurement: Hashable, Sendable {
+    var day: Date   // start of day
+    var site: MeasurementSite
+    var cm: Double
 }
 
 nonisolated struct ImportedFood: Hashable, Sendable {
@@ -28,12 +35,24 @@ nonisolated struct NutritionImport: Sendable {
     var kind: NutritionImportKind
     var weighIns: [ImportedWeighIn] = []
     var foods: [ImportedFood] = []
+    var measurements: [ImportedMeasurement] = []
     /// Rows that looked like entries but could not be read (no date, no number).
     var skippedRows: Int
 
-    var count: Int { kind == .bodyweight ? weighIns.count : foods.count }
+    var count: Int {
+        switch kind {
+        case .bodyweight: weighIns.count
+        case .food: foods.count
+        case .measurements: measurements.count
+        }
+    }
     var dateRange: ClosedRange<Date>? {
-        let dates = kind == .bodyweight ? weighIns.map(\.day) : foods.map(\.date)
+        let dates: [Date]
+        switch kind {
+        case .bodyweight: dates = weighIns.map(\.day)
+        case .food: dates = foods.map(\.date)
+        case .measurements: dates = measurements.map(\.day)
+        }
         guard let first = dates.min(), let last = dates.max() else { return nil }
         return first...last
     }
@@ -46,7 +65,7 @@ nonisolated enum NutritionImportError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .unknownFormat:
-            "This is not a weigh-in or food export from this app. bodyweight.csv has date and kg columns; food.csv has date, name and kcal."
+            "This is not a weigh-in, food or measurement export from this app. bodyweight.csv has date and kg columns; food.csv has date, name and kcal; measurements.csv has date, site and cm."
         case .noRows:
             "No entries with a date and a number were found in the file."
         }
@@ -62,6 +81,7 @@ nonisolated enum NutritionImportError: Error, LocalizedError, Equatable {
 nonisolated enum NutritionImportParser {
     static func detect(_ table: CSVTable) -> NutritionImportKind? {
         guard table.hasColumn("date") else { return nil }
+        if table.hasColumn("site"), table.hasColumn("cm") || table.hasColumn("in") { return .measurements }
         if table.hasColumn("kcal"), table.hasColumn("name") { return .food }
         if table.hasColumn("kg") || table.hasColumn("lb") { return .bodyweight }
         return nil
@@ -79,6 +99,13 @@ nonisolated enum NutritionImportParser {
                 guard let kg, kg > 0 else { result.skippedRows += 1; continue }
                 let source = (table.value(row, "source") ?? "").lowercased()
                 result.weighIns.append(ImportedWeighIn(day: date, kg: kg, fromHealth: source == "health"))
+            case .measurements:
+                let cm = CSVTable.number(table.value(row, "cm")) ?? CSVTable.number(table.value(row, "in")).map { $0 * Units.cmPerInch }
+                guard let site = table.value(row, "site").flatMap(MeasurementSite.init(rawValue:)), let cm, cm > 0 else {
+                    result.skippedRows += 1
+                    continue
+                }
+                result.measurements.append(ImportedMeasurement(day: date, site: site, cm: cm))
             case .food:
                 guard let name = table.value(row, "name"), let kcal = CSVTable.number(table.value(row, "kcal")), kcal >= 0 else {
                     result.skippedRows += 1
@@ -139,6 +166,9 @@ enum NutritionImportService {
         case .food:
             let keys = existingFoodKeys(context: context)
             return file.foods.filter { keys.contains(foodKey(date: $0.date, name: $0.name, kcal: $0.kcal)) }.count
+        case .measurements:
+            let keys = existingMeasurementKeys(context: context)
+            return file.measurements.filter { keys.contains(measurementKey(day: $0.day, site: $0.site.rawValue)) }.count
         }
     }
 
@@ -161,6 +191,14 @@ enum NutritionImportService {
                                            carbs: food.carbs, fat: food.fat, fibre: food.fibre, grams: food.grams))
                 outcome.added += 1
             }
+        case .measurements:
+            // A day that already has a reading for a site keeps it, like a weigh-in.
+            var keys = existingMeasurementKeys(context: context)
+            for item in file.measurements {
+                guard keys.insert(measurementKey(day: item.day, site: item.site.rawValue)).inserted else { outcome.skipped += 1; continue }
+                context.insert(MeasurementEntry(date: item.day, site: item.site, cm: item.cm))
+                outcome.added += 1
+            }
         }
         context.saveOrLog()
         LogReminders.refresh(context: context)
@@ -169,6 +207,14 @@ enum NutritionImportService {
 
     private static func existingFoodKeys(context: ModelContext) -> Set<String> {
         Set(((try? context.fetch(FetchDescriptor<IntakeEntry>())) ?? []).map { foodKey(date: $0.date, name: $0.name, kcal: $0.kcal) })
+    }
+
+    private static func existingMeasurementKeys(context: ModelContext) -> Set<String> {
+        Set(((try? context.fetch(FetchDescriptor<MeasurementEntry>())) ?? []).map { measurementKey(day: $0.date, site: $0.siteRaw) })
+    }
+
+    nonisolated static func measurementKey(day: Date, site: String) -> String {
+        "\(Int(day.timeIntervalSince1970))|\(site)"
     }
 
     /// The minute, the name and the calories: what the export keeps of an entry's identity.

@@ -30,6 +30,7 @@ struct ContentView: View {
                 LogReminders.refresh(context: context)
                 WidgetBridge.refresh(context: context)
                 await HealthService.refresh(context: context)
+                AutoBackup.runIfDue(context: context)
             }
         }
         .onOpenURL { url in

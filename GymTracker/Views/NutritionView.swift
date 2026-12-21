@@ -8,6 +8,7 @@ struct NutritionView: View {
     @Query(sort: \IntakeEntry.date, order: .reverse) private var intake: [IntakeEntry]
     @Query private var settingsList: [UserSettings]
     @Query(sort: \AdjustmentEntry.date, order: .reverse) private var adjustments: [AdjustmentEntry]
+    @Query(sort: \MeasurementEntry.date) private var measurements: [MeasurementEntry]
 
     @State private var showAddFood = false
     @State private var showSaveMeal = false
@@ -42,6 +43,7 @@ struct NutritionView: View {
                     targetSection(snap, settings: settings)
                     expenditureSection(snap, settings: settings)
                     bodyweightSection(snap, settings: settings)
+                    measurementsSection(snap, settings: settings)
                     daySection
                 }
             }
@@ -229,6 +231,35 @@ struct NutritionView: View {
             if !showingToday {
                 Text("Use the arrows under Food to pick the day a weigh-in belongs to.")
             }
+        }
+    }
+
+    /// Each measured site's latest reading and four-week change, and the waist beside the weight
+    /// over the same weeks (DESIGN.md §3.6).
+    private func measurementsSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
+        let changes: [(MeasurementSite, MeasurementChange)] = MeasurementSite.allCases.compactMap { site in
+            let points = measurements.filter { $0.siteRaw == site.rawValue }.map { DatedValue(date: $0.date, value: $0.cm) }
+            return MeasurementTrend.change(points).map { (site, $0) }
+        }
+        let waist = changes.first { $0.0 == .waist }?.1
+        let weightDelta = waist.flatMap { MeasurementTrend.weightChange(over: $0, trend: snap.trend) }
+        return Section {
+            ForEach(changes, id: \.0) { site, change in
+                MeasurementChangeRow(site: site, change: change, metric: settings.usesMetric)
+            }
+            if let waist, let waistDelta = waist.change, let weightDelta {
+                Text("Over the same weeks: weight \(weightDelta >= 0 ? "+" : "−")\(Units.weight(abs(weightDelta), metric: settings.usesMetric)), waist \(waistDelta >= 0 ? "+" : "−")\(Units.length(abs(waistDelta), metric: settings.usesMetric)).")
+                    .font(.subheadline)
+            }
+            NavigationLink {
+                MeasurementsView()
+            } label: {
+                Label(changes.isEmpty ? "Log measurements" : "Log or edit measurements", systemImage: "ruler")
+            }
+        } header: {
+            Text("Measurements")
+        } footer: {
+            Text("The scale can't tell muscle from fat; the tape helps. On a gain, weight rising while the waist holds steady points to lean tissue; a waist climbing with it suggests easing the rate. A guide, not a body-fat measurement.")
         }
     }
 
