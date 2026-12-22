@@ -429,7 +429,7 @@ heuristic, not a measured threshold, so the app states the two changes and draws
 
 **Importing history**
 
-- Settings → Data → Import from Strong or Hevy reads either app's CSV export (one row per
+- Settings → Data and backup → Import from Strong or Hevy reads either app's CSV export (one row per
   set). Workouts come in as finished sessions, so every chart, verdict and personal record
   includes them. Each exercise name in the file is matched onto the library ("Bench Press
   (Barbell)" → Barbell Bench Press); names the matcher is not sure of are shown in orange
@@ -477,12 +477,12 @@ correction fixes everything downstream.
 - Swift Charts for all trend views.
 - HealthKit, each opt-in in Settings: read HRV and resting heart rate, sleep and bodyweight;
   write finished workouts as strength training (deleted with the session).
-- No server. No account. Export to CSV from Settings → Data: workouts, weigh-ins, food,
+- No server. No account. Export to CSV from Settings → Data and backup: workouts, weigh-ins, food,
   measurements, readiness and weekly checks as separate files, handed to the share sheet. The workouts file
   uses Hevy's column layout with ISO 8601 times and kilograms, so the app's own importer reads
   it back on a new phone with every set, warm-up flag, RPE and note; brought back onto the same
   phone it adds nothing (a workout with the same start time and name is the same workout).
-  The weigh-in, food and measurement files import back too (Settings → Data → Import nutrition
+  The weigh-in, food and measurement files import back too (Settings → Data and backup → Import nutrition
   data): a day that already has a weigh-in, or a reading for a site, keeps it, and
   a food entry already there at the same minute with the same name and calories is not added again.
 - Weekly backup (`AutoBackup`, `BackupSchedule`, on by default): when the app opens and the newest
@@ -494,7 +494,7 @@ correction fixes everything downstream.
   `setup.json` with what no table holds: programs, each exercise's settings, note and goal, the
   active program, and Settings, including the nutrition engine's running adjustment so the
   calorie target carries on. Health and reminder switches are left out, since turning them on
-  asks the phone for permission. Settings → Data → Restore programs, goals and settings reads it,
+  asks the phone for permission. Settings → Data and backup → Restore programs, goals and settings reads it,
   says what it will change, and asks before writing. Exercises and programs are matched by name;
   a library lift renamed on the old phone is matched by its library entry and renamed rather than
   added twice. A program's days are replaced, keeping the rows of days with the same name so the

@@ -33,6 +33,14 @@ final class ScreenshotTests: XCTestCase {
         item.tap()
     }
 
+    /// Opens a page of the Settings hub, unless the tab is already showing it.
+    @MainActor
+    private func openSettingsPage(_ title: String) {
+        tab("Settings")
+        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        if link.waitForExistence(timeout: 2) { link.tap() }
+    }
+
     /// Screenshots the screen from the top, then after each swipe up until it stops moving.
     @MainActor
     private func shotScrolling(_ name: String, pages: Int = 4) {
@@ -139,13 +147,21 @@ final class ScreenshotTests: XCTestCase {
 
         launch(largeText: true)
         tab("Settings")
-        shotScrolling("14-large-settings", pages: 8)
+        shotScrolling("14-large-settings", pages: 4)
+        openSettingsPage("Goal and nutrition")
+        shotScrolling("14-large-settings-goal", pages: 3)
     }
 
     @MainActor
     func testSettings() {
         launch()
         tab("Settings")
-        shotScrolling("08-settings", pages: 8)
+        shotScrolling("08-settings", pages: 3)
+        for (page, name) in [("Training", "training"), ("Goal and nutrition", "goal"),
+                             ("Profile", "profile"), ("Data and backup", "data")] {
+            openSettingsPage(page)
+            shot("08-settings-\(name)")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
     }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Settings → Data → Import nutrition data: brings a `bodyweight.csv`,
+/// Settings → Data and backup → Import nutrition data: brings a `bodyweight.csv`,
 /// `food.csv` or `measurements.csv` from this app's export back into the store. Nothing is written until the last button.
 struct NutritionImportView: View {
     @Environment(\.modelContext) private var context

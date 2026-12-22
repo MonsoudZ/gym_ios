@@ -32,6 +32,14 @@ final class GymTrackerUITests: XCTestCase {
         XCTAssertTrue(element.exists, "\(element) not found after scrolling")
     }
 
+    /// Opens a page of the Settings hub, unless the tab is already showing it.
+    @MainActor
+    private func openSettingsPage(_ title: String) {
+        tab("Settings")
+        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        if link.waitForExistence(timeout: 2) { link.tap() }
+    }
+
     // MARK: Workout
 
     @MainActor
@@ -108,7 +116,7 @@ final class GymTrackerUITests: XCTestCase {
     @MainActor
     func testProfileAgeIsTypedAndKept() {
         launch()
-        tab("Settings")
+        openSettingsPage("Profile")
         let age = app.textFields["Age in years"]
         scrollTo(age)
         // Focusing the field empties it, with the old value as the placeholder; typing replaces it.
@@ -118,7 +126,7 @@ final class GymTrackerUITests: XCTestCase {
         XCTAssertEqual(age.value as? String, "35")
 
         tab("Today")
-        tab("Settings")
+        openSettingsPage("Profile")
         scrollTo(age)
         XCTAssertEqual(age.value as? String, "35", "written through to settings")
     }
@@ -126,7 +134,7 @@ final class GymTrackerUITests: XCTestCase {
     @MainActor
     func testExportOpensTheShareSheet() {
         launch()
-        tab("Settings")
+        openSettingsPage("Data and backup")
         let export = app.buttons["Export to CSV"]
         scrollTo(export)
         export.tap()

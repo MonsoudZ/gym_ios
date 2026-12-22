@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Settings → Data → Import from Strong or Hevy. Pick the export, check how each of its
+/// Settings → Data and backup → Import from Strong or Hevy. Pick the export, check how each of its
 /// exercise names lands in the library, import. Nothing is written until the last button.
 struct WorkoutImportView: View {
     @Environment(\.modelContext) private var context

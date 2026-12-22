@@ -82,7 +82,8 @@ struct LiftRow: View {
                     }
                 }
             }
-            Spacer()
+            Spacer(minLength: 8)
+            Sparkline(points: points, rising: (status?.change ?? 0) > 0)
             if let latest = points.last {
                 VStack(alignment: .trailing) {
                     Text(Units.estimate(latest.value, metric: metric)).font(.body.monospacedDigit())
@@ -96,6 +97,41 @@ struct LiftRow: View {
                     Text("last top set").font(.caption2).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+}
+
+/// The last 12 weeks of a lift's estimated 1RM as a bare line: its shape at a glance, with the
+/// numbers beside it. Nothing is drawn with fewer than three sessions to join.
+struct Sparkline: View {
+    var points: [DatedValue]
+    var rising: Bool
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var recent: [DatedValue] {
+        guard let last = points.last else { return [] }
+        let start = last.date.addingTimeInterval(-84 * 86_400)
+        return points.filter { $0.date >= start }
+    }
+
+    var body: some View {
+        let shown = recent
+        if shown.count >= 3, !dynamicTypeSize.isAccessibilitySize,
+           let low = shown.map(\.value).min(), let high = shown.map(\.value).max() {
+            // Padded so a flat lift draws a flat line mid-height, not along the bottom.
+            let pad = max((high - low) * 0.15, 1)
+            Chart(shown, id: \.date) { point in
+                LineMark(x: .value("Date", point.date), y: .value("e1RM", point.value))
+                    .interpolationMethod(.monotone)
+                    .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .foregroundStyle(rising ? Color.green : Color.gray)
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .chartYScale(domain: (low - pad)...(high + pad))
+            .chartLegend(.hidden)
+            .frame(width: 56, height: 24)
+            .accessibilityHidden(true)
         }
     }
 }

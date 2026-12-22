@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
 
-/// Settings → Data → Restore programs, goals and settings: reads a `setup.json` from Export to
+/// Settings → Data and backup → Restore programs, goals and settings: reads a `setup.json` from Export to
 /// CSV or a weekly backup, says what it will change, and writes it only when asked.
 struct SetupRestoreView: View {
     @Environment(\.modelContext) private var context

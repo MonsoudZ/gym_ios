@@ -106,7 +106,7 @@ struct TrainingReviewView: View {
                 Text("Workouts")
             } footer: {
                 Text(review.weeklyTarget > 0
-                     ? "The target is \(review.weeklyTarget) a week. Change it in Settings → Weekly target."
+                     ? "The target is \(review.weeklyTarget) a week. Change it in Settings → Training."
                      : "Set a weekly target in Settings to track a streak.")
             }
 

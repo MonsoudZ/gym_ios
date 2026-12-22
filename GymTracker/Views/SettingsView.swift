@@ -4,14 +4,13 @@ import SwiftData
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var settingsList: [UserSettings]
-    @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @Query(sort: \Program.createdAt) private var programs: [Program]
 
     var body: some View {
         NavigationStack {
             Group {
                 if let settings = settingsList.first {
-                    SettingsForm(settings: settings, exercises: exercises, programs: programs)
+                    SettingsForm(settings: settings, programs: programs)
                 } else {
                     ProgressView()
                 }
@@ -24,34 +23,29 @@ struct SettingsView: View {
     }
 }
 
+/// The Settings hub: the program up top, since it changes most, then one row per area, each
+/// with what it is set to now. Each area is its own page of the sections in SettingsSections.
 private struct SettingsForm: View {
     @Bindable var settings: UserSettings
-    var exercises: [Exercise]
     var programs: [Program]
-    @State private var exportFiles: ExportFiles?
-    @State private var exportError: String?
-    @Query(sort: \BodyweightEntry.date) private var weights: [BodyweightEntry]
-    /// The trend weight, as the Nutrition tab uses it, so the protein grams here match.
-    private var currentWeightKg: Double {
-        NutritionEngine.trend(weights.map { DatedValue(date: $0.date, value: $0.kg) }).last?.value ?? settings.assumedWeightKg
-    }
-    @Environment(\.modelContext) private var context
 
     var body: some View {
         Form {
             Section {
-                Picker("Active program", selection: Binding(
+                Picker(selection: Binding(
                     get: { settings.activeProgram(in: programs)?.id ?? UUID() },
                     set: { settings.activeProgramID = $0 })) {
                     ForEach(programs, id: \.id) { Text($0.name).tag($0.id) }
+                } label: {
+                    Label { Text("Active program") } icon: { SettingsIcon("figure.strengthtraining.traditional", tint: .green) }
                 }
                 if let active = settings.activeProgram(in: programs) {
                     NavigationLink(value: active) {
-                        Label("Edit \(active.name)", systemImage: "pencil")
+                        Label { Text("Edit \(active.name)") } icon: { SettingsIcon("pencil", tint: .green) }
                     }
                 }
                 NavigationLink { ProgramsListView() } label: {
-                    Label("All programs", systemImage: "list.bullet.rectangle")
+                    Label { Text("All programs") } icon: { SettingsIcon("list.bullet.rectangle", tint: .green) }
                 }
             } header: {
                 Text("Program")
@@ -60,144 +54,92 @@ private struct SettingsForm: View {
             }
 
             Section {
-                let target = settings.weeklyTarget(in: programs)
-                Stepper(value: Binding(get: { target > 0 ? target : 1 }, set: { settings.weeklySessionTarget = $0 }), in: 1...7) {
-                    HStack {
-                        Text("Workouts per week")
-                        Spacer()
-                        Text(target > 0 ? "\(target)" : "Not set").monospacedDigit().foregroundStyle(.secondary)
-                    }
+                page("Training", icon: "dumbbell.fill", tint: .blue, value: trainingValue) {
+                    WeeklyTargetSection(settings: settings, programs: programs)
+                    RepRangesSection(settings: settings)
                 }
-                if settings.weeklySessionTarget > 0 {
-                    let days = settings.activeProgram(in: programs)?.days.count ?? 0
-                    if days > 0 {
-                        Button("Use one per program day (\(min(7, days)))") { settings.weeklySessionTarget = 0 }
-                            .font(.caption)
-                    }
+                page("Goal and nutrition", icon: "target", tint: .orange, value: goalValue) {
+                    GoalSection(settings: settings)
                 }
-            } header: {
-                Text("Weekly target")
-            } footer: {
-                Text("What the weekly review counts against. Not set: one per program day.")
-            }
-
-            Section("Goal") {
-                // In the setter, not an onChange, like Units and Rep ranges: a restore also sets the
-                // goal, and must keep the rate, adjustment and protein it restored with it.
-                Picker("Goal", selection: Binding(get: { settings.goal }, set: { goal in
-                    guard goal != settings.goal else { return }
-                    settings.goal = goal
-                    settings.goalRatePercentPerWeek = goal.defaultRatePercentPerWeek
-                    settings.cumulativeAdjustmentKcal = 0
-                    settings.lastAdjustmentDate = .now   // a new goal gets a clean week before its first check
-                    settings.proteinPerKgOverride = nil  // and its own protein (2.2 g/kg on a cut), DESIGN.md §3.4
-                })) {
-                    ForEach(Goal.allCases, id: \.self) { Text($0.label).tag($0) }
+                page("Profile", icon: "person.fill", tint: .indigo) {
+                    ProfileSection(settings: settings)
                 }
-                if settings.goal != .maintain {
-                    let range = settings.goal.rateRange
-                    VStack(alignment: .leading) {
-                        Text("Rate: \(Units.percent(settings.goalRatePercentPerWeek)) of bodyweight per week")
-                        // A changed rate is a changed goal (DESIGN.md §3.3): the first check against it
-                        // waits a week, rather than judging last week's trend by the new rate.
-                        Slider(value: Binding(get: { settings.goalRatePercentPerWeek }, set: { rate in
-                            guard rate != settings.goalRatePercentPerWeek else { return }
-                            settings.goalRatePercentPerWeek = rate
-                            settings.lastAdjustmentDate = .now
-                        }), in: range, step: 0.05)
-                            .accessibilityLabel("Rate of \(settings.goal.label.lowercased())")
-                            .accessibilityValue("\(Units.percent(settings.goalRatePercentPerWeek)) of bodyweight per week")
-                        Text(settings.goal == .cut
-                             ? "Slower loss keeps more muscle (Garthe 2011). 0.5% is the default."
-                             : "Faster than 0.5%/week is mostly fat in trained lifters.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Stepper(value: Binding(get: { settings.proteinPerKg },
-                                       set: { settings.proteinPerKgOverride = $0 }),
-                        in: 1.2...3.0, step: 0.1) {
-                    HStack {
-                        Text("Protein")
-                        Spacer()
-                        Text("\(Units.number(settings.proteinPerKg)) g/kg · \(Units.number(settings.proteinPerKg * currentWeightKg, maxFraction: 0)) g")
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
-                }
-                if settings.proteinPerKgOverride != nil {
-                    Button("Use the evidence-based default (\(Units.number(settings.goal.proteinPerKg)) g/kg)") {
-                        settings.proteinPerKgOverride = nil
-                    }
-                    .font(.caption)
+                page("Units", icon: "ruler.fill", tint: .teal, value: settings.usesMetric ? "kg" : "lb") {
+                    UnitsSection(settings: settings)
                 }
             }
 
             Section {
-                if settings.usesMetric {
-                    ProfileNumberField("Height", value: $settings.heightCm, unit: "cm", range: 120...230)
-                } else {
-                    HeightPickerRow(heightCm: $settings.heightCm)
+                page("Reminders", icon: "bell.fill", tint: .red, value: reminderValue) {
+                    RemindersSection(settings: settings)
                 }
-                ProfileNumberField("Age", value: Binding(get: { Double(settings.ageYears) },
-                                                         set: { settings.ageYears = Int($0.rounded()) }),
-                                   unit: "years", range: 14...100)
-                Picker("Sex (for the formula)", selection: $settings.isMale) {
-                    Text("Male").tag(true)
-                    Text("Female").tag(false)
+                page("Health", icon: "heart.fill", tint: .pink, value: healthValue) {
+                    HealthSection(settings: settings)
                 }
-                Picker("Activity outside training", selection: $settings.activityFactor) {
-                    Text("Sedentary").tag(1.3)
-                    Text("Light").tag(1.5)
-                    Text("Moderate").tag(1.7)
-                    Text("High").tag(1.9)
+                page("Data and backup", icon: "externaldrive.fill", tint: .gray,
+                     value: settings.autoBackupEnabled ? "Weekly" : "Off") {
+                    DataSection()
+                    BackupSection(settings: settings)
                 }
-                if settings.usesMetric {
-                    ProfileNumberField("Starting weight", value: $settings.assumedWeightKg, unit: "kg", range: 35...250, fraction: 1)
-                } else {
-                    ProfileNumberField("Starting weight",
-                                       value: Binding(get: { Units.lb(fromKg: settings.assumedWeightKg) },
-                                                      set: { settings.assumedWeightKg = Units.kg(fromLb: $0) }),
-                                       unit: "lb", range: 80...550)
-                }
-            } header: {
-                Text("Profile")
-            } footer: {
-                Text("Used only for the provisional calorie estimate before the app has measured your expenditure. Tap a number to type it.")
             }
-
-            UnitsSection(settings: settings)
-
-            RepRangesSection(settings: settings)
-
-            RemindersSection(settings: settings)
-
-            HealthSection(settings: settings)
-
-            Section {
-                Button("Export to CSV", systemImage: "square.and.arrow.up") { export() }
-                NavigationLink("Import from Strong or Hevy") { WorkoutImportView() }
-                NavigationLink("Import nutrition data") { NutritionImportView() }
-                NavigationLink("Restore programs, goals and settings") { SetupRestoreView() }
-            } header: {
-                Text("Data")
-            } footer: {
-                Text("Everything as CSV files, plus setup.json for programs, goals and settings. They restore into this app, so an export is also a backup.")
-            }
-
-            BackupSection(settings: settings)
         }
-        .sheet(item: $exportFiles) { files in
-            ShareSheet(items: files.urls)
-        }
-        .errorAlert("Export failed", message: $exportError)
     }
 
-    private func export() {
-        do {
-            let urls = try CSVExport.writeFiles(context: context)
-            guard !urls.isEmpty else { exportError = "There is nothing logged yet."; return }
-            exportFiles = ExportFiles(urls: urls)
-        } catch {
-            exportError = error.localizedDescription
+    private func page<Content: View>(_ title: String, icon: String, tint: Color, value: String? = nil,
+                                     @ViewBuilder content: @escaping () -> Content) -> some View {
+        NavigationLink {
+            Form { content() }
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+        } label: {
+            LabeledContent {
+                if let value { Text(value).monospacedDigit() }
+            } label: {
+                Label { Text(title) } icon: { SettingsIcon(icon, tint: tint) }
+            }
         }
+    }
+
+    private var trainingValue: String? {
+        let target = settings.weeklyTarget(in: programs)
+        return target > 0 ? "\(target) a week" : nil
+    }
+
+    private var goalValue: String {
+        settings.goal == .maintain ? settings.goal.label
+            : "\(settings.goal.label) · \(Units.percent(settings.goalRatePercentPerWeek))/wk"
+    }
+
+    private var reminderValue: String {
+        guard settings.remindersEnabled else { return "Off" }
+        let time = Calendar.current.date(byAdding: .minute, value: settings.reminderMinutes, to: Calendar.current.startOfDay(for: .now)) ?? .now
+        return time.formatted(date: .omitted, time: .shortened)
+    }
+
+    private var healthValue: String {
+        let on = [settings.heartReadinessEnabled, settings.sleepFromHealthEnabled,
+                  settings.bodyweightFromHealthEnabled, settings.saveWorkoutsToHealthEnabled].filter { $0 }.count
+        return on == 0 ? "Off" : "\(on) on"
+    }
+}
+
+/// A white symbol on a tinted rounded square, as the system Settings app draws its rows.
+struct SettingsIcon: View {
+    var systemImage: String
+    var tint: Color
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 28
+
+    init(_ systemImage: String, tint: Color) {
+        self.systemImage = systemImage
+        self.tint = tint
+    }
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.5, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
