@@ -48,7 +48,7 @@ struct WorkoutView: View {
                         for index in offsets { context.delete(exerciseSets[index]) }
                         context.saveOrLog()
                     }
-                    HStack {
+                    AdaptiveStack {
                         if !exerciseSets.contains(where: \.isWarmup),
                            let working = exerciseSets.first(where: { !$0.isWarmup }),
                            !WarmupRule.ramp(workingWeight: working.weight, increment: exercise.increment, metric: metric).isEmpty {
@@ -57,7 +57,7 @@ struct WorkoutView: View {
                                 context.saveOrLog()
                             }
                         }
-                        Spacer()
+                        Spacer(minLength: 0)
                         Button("Add set", systemImage: "plus") {
                             session.addSet(for: exercise, in: context)
                             context.saveOrLog()

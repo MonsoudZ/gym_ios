@@ -226,9 +226,9 @@ struct TodayView: View {
                         ExerciseProgressView(exercise: item.exercise)
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            HStack {
+                            AdaptiveStack {
                                 Text(item.exercise.name).font(.body.weight(.medium))
-                                Spacer()
+                                Spacer(minLength: 0)
                                 if let action = item.prescription.stallAction {
                                     StallBadge(action: action, streak: item.prescription.stallStreak)
                                 } else if item.prescription.lastVerdict == .progressed {
