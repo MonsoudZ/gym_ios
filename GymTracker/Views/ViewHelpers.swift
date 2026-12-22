@@ -91,7 +91,8 @@ struct AdaptiveStack<Leading: View, Trailing: View>: View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
                 leading
-                trailing
+                // Wraps rather than truncates (a long badge) once it has a line of its own.
+                trailing.fixedSize(horizontal: false, vertical: true)
             }
         } else {
             HStack {
