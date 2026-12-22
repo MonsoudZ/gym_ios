@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Run by hand from the Actions tab, e.g. when a macOS runner was not free and the job was dropped.
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.ref }}
