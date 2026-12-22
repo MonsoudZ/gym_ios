@@ -15,8 +15,6 @@ struct StallBadge: View {
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(.orange.opacity(0.2), in: Capsule())
             .foregroundStyle(.orange)
-            // Wraps rather than truncates where a stacked row gives it less room.
-            .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(text)
     }
 }
