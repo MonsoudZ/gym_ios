@@ -49,40 +49,7 @@ struct ExerciseProgressView: View {
                     .listRowSeparator(.hidden)
                 }
                 if plotted.count >= 2 {
-                    Chart {
-                        ForEach(plotted, id: \.date) { p in
-                            LineMark(x: .value("Date", p.date), y: .value(yLabel, plot(p.value, relative: showRelative)))
-                                .interpolationMethod(.monotone)
-                            PointMark(x: .value("Date", p.date), y: .value(yLabel, plot(p.value, relative: showRelative)))
-                        }
-                        // The goal as an e1RM, so the gap to it is visible on the raw chart.
-                        if !showRelative, let goalE1RM {
-                            RuleMark(y: .value("Goal", display(goalE1RM)))
-                                .foregroundStyle(.green)
-                                .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                                .annotation(position: .top, alignment: .leading) {
-                                    Text("Goal").font(.caption2.weight(.medium)).foregroundStyle(.green)
-                                }
-                        }
-                        // Deloads get a marker so a dip reads as a decision, not a bad day.
-                        ForEach(plotted.filter { deloadDates.contains($0.date) }, id: \.date) { p in
-                            PointMark(x: .value("Date", p.date), y: .value(yLabel, plot(p.value, relative: showRelative)))
-                                .symbol(.diamond).symbolSize(120).foregroundStyle(.orange)
-                                .annotation(position: .bottom, spacing: 4) {
-                                    Text("Deload").font(.caption2.weight(.medium)).foregroundStyle(.orange)
-                                }
-                        }
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .frame(height: 220)
-                    .accessibilityLabel(showRelative ? "Estimated 1RM as a multiple of bodyweight" : "Estimated 1RM")
-                    .accessibilityValue({
-                        let text: (DatedValue) -> String = { p in
-                            showRelative ? "\(Units.number(plot(p.value, relative: true), maxFraction: 2)) times bodyweight"
-                                         : Units.weight(p.value, metric: metric)
-                        }
-                        return "\(plotted.count) sessions, from \(text(plotted[0])) to \(text(plotted[plotted.count - 1]))"
-                    }())
+                    E1RMChart(plotted: plotted, relative: showRelative, goal: goalE1RM, deloadDates: deloadDates, metric: metric)
                 } else {
                     Text("Two or more sessions with sets of 10 reps or fewer are needed for a trend.")
                         .foregroundStyle(.secondary)
@@ -105,23 +72,7 @@ struct ExerciseProgressView: View {
             Section {
                 ForEach(Array(zip(history, annotations)).reversed(), id: \.0.date) { result, note in
                     sessionLink(for: result) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(Dates.day(result.date))
-                                Spacer()
-                                VerdictBadge(verdict: note.verdict)
-                            }
-                            Text(Units.sets(result.sets, metric: metric))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            MissReasonLabel(annotation: note)
-                            if let deload = note.deload {
-                                Label(deloadText(deload), systemImage: StallAction.deload.systemImage)
-                                    .font(.caption.weight(.medium)).foregroundStyle(.orange)
-                            } else if note.stallStreak >= ProgressionEngine.stallThreshold, !note.isExcused {
-                                Label("Stalled \(note.stallStreak) sessions", systemImage: "exclamationmark.triangle")
-                                    .font(.caption.weight(.medium)).foregroundStyle(.orange)
-                            }
-                        }
+                        SessionHistoryRow(result: result, note: note, metric: metric)
                     }
                 }
             } header: {
@@ -176,13 +127,6 @@ struct ExerciseProgressView: View {
         }
     }
 
-    private func display(_ kg: Double) -> Double { metric ? kg : kg * Units.lbPerKg }
-
-    private var yLabel: String { chartMode == .relative ? "× bodyweight" : "e1RM" }
-
-    /// The ratio is unitless; only the raw e1RM needs converting for lb users.
-    private func plot(_ value: Double, relative: Bool) -> Double { relative ? value : display(value) }
-
     /// Latest e1RM with its bodyweight multiple beside it, or a hint when no weight is logged yet.
     private func latestRow(e1RM: DatedValue, relative: DatedValue?) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -210,13 +154,6 @@ struct ExerciseProgressView: View {
         } else {
             content()
         }
-    }
-
-    private func deloadText(_ deload: DeloadMark) -> String {
-        let drop = "Deloaded \(Units.number(deload.percentDrop, maxFraction: 0))%: \(Units.weight(deload.fromWeight, metric: metric)) → \(Units.weight(deload.toWeight, metric: metric))"
-        return deload.stalledSessionsBefore > 0
-            ? "\(drop), after stalling \(Units.count(deload.stalledSessionsBefore, "session"))"
-            : drop
     }
 
     @ViewBuilder private func changeRow(_ label: String, points: [DatedValue], relative: [DatedValue], days: Int) -> some View {

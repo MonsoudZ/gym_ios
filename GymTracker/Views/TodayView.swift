@@ -49,31 +49,6 @@ struct TodayView: View {
         return readiness.hasAnyInput ? readiness : nil
     }
 
-    /// The entry to write into, created on first input.
-    private func entryForEditing() -> ReadinessEntry {
-        if let todayEntry { return todayEntry }
-        let entry = ReadinessEntry(date: .now)
-        context.insert(entry)
-        return entry
-    }
-
-    private var sleepHours: Binding<Double?> {
-        Binding(get: { todayEntry?.sleepHours },
-                set: { editingReadiness = true; entryForEditing().setTypedSleep($0); context.saveOrLog() })
-    }
-
-    private func isSore(_ muscle: Muscle) -> Binding<Bool> {
-        Binding(get: { todayEntry?.soreMuscles.contains(muscle) ?? false },
-                set: { on in
-                    editingReadiness = true
-                    let entry = entryForEditing()
-                    var sore = entry.soreMuscles
-                    if on { sore.insert(muscle) } else { sore.remove(muscle) }
-                    entry.soreMuscles = sore
-                    context.saveOrLog()
-                })
-    }
-
     /// Today's day and its plan, computed once per render and handed to every section.
     private struct Today {
         var day: ProgramDay
@@ -115,7 +90,7 @@ struct TodayView: View {
                     }
                 } else if let today {
                     headlineSection(today)
-                    readinessSection(today)
+                    ReadinessSection(entry: todayEntry, settings: settings, muscles: sorenessMuscles(today), editing: $editingReadiness)
                     startSection(today)
                     sessionSection(today)
                     volumeSection(today)
@@ -236,113 +211,10 @@ struct TodayView: View {
         }
     }
 
-    private func readinessSection(_ today: Today) -> some View {
-        let logged = todayEntry?.isLogged == true
-        return Section {
-            if logged, !editingReadiness, let todayEntry {
-                HStack {
-                    Label(readinessSummary(todayEntry), systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .symbolRenderingMode(.multicolor)
-                    Spacer()
-                    Button("Edit") { editingReadiness = true }
-                        .font(.subheadline)
-                }
-                .accessibilityElement(children: .combine)
-            } else {
-                HStack {
-                    Text("Sleep last night")
-                    Spacer()
-                    TextField("e.g. 7.5", value: sleepHours, format: .number.precision(.fractionLength(0...1)))
-                        .keyboardType(.decimalPad)
-                        .multilineTextAlignment(.trailing)
-                        .font(.body.monospacedDigit())
-                        .fieldWidth(80)
-                        .accessibilityLabel("Sleep last night in hours")
-                    Text("h").foregroundStyle(.secondary)
-                }
-                if todayEntry?.sleepFromHealth == true {
-                    Text("From Health. Type over it if it is wrong.")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else if settings?.sleepFromHealthEnabled == true, todayEntry?.sleepHours == nil {
-                    Text("No sleep in Health for last night yet.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                let muscles = Set(today.plan.flatMap { $0.exercise.muscles.filter { $0.weight >= 0.5 }.map(\.muscle) })
-                    .sorted { $0.displayName < $1.displayName }
-                let soreCount = todayEntry?.soreMuscles.count ?? 0
-                DisclosureGroup("Very sore in\(soreCount == 0 ? "" : " (\(soreCount))")") {
-                    ForEach(muscles) { muscle in
-                        Toggle(muscle.displayName, isOn: isSore(muscle))
-                            .accessibilityHint("Marks \(muscle.displayName.lowercased()) as very sore today, which makes lifts that use it 5% lighter")
-                    }
-                }
-                if logged {
-                    Button("Done") { editingReadiness = false }
-                        .font(.subheadline)
-                }
-            }
-            if settings?.heartReadinessEnabled == true {
-                heartRow
-            }
-        } header: {
-            Text(logged ? "Readiness · logged for today" : "Readiness (optional)")
-        } footer: {
-            if !logged {
-                Text(settings?.heartReadinessEnabled == true
-                     ? "Under 6 h of sleep, a very sore working muscle, or a heart reading clearly below your usual, makes today 5% lighter."
-                     : "Under 6 h of sleep, or a very sore working muscle, makes today 5% lighter.")
-            }
-        }
-    }
-
-    /// This morning's HRV and resting heart rate from Health, and why they did or did not
-    /// change today's loads.
-    @ViewBuilder private var heartRow: some View {
-        if let heart = todayEntry?.heart {
-            VStack(alignment: .leading, spacing: 3) {
-                Label(heartReading(heart), systemImage: heart.isLow ? "heart.slash" : "heart")
-                    .font(.body.monospacedDigit())
-                    .foregroundStyle(heart.isLow ? .orange : .primary)
-                Text(heartExplanation(heart))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-        } else {
-            Label("No heart reading in Health yet today.", systemImage: "heart")
-                .font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-
-    private func heartReading(_ heart: HeartReadiness) -> String {
-        var parts: [String] = []
-        if let hrv = heart.hrvMs { parts.append("HRV \(Units.number(hrv, maxFraction: 0)) ms") }
-        if let rhr = heart.restingHeartRate { parts.append("Resting HR \(Units.number(rhr, maxFraction: 0))") }
-        return parts.joined(separator: " · ")
-    }
-
-    private func heartExplanation(_ heart: HeartReadiness) -> String {
-        func range(_ b: HeartBaseline, _ unit: String) -> String {
-            "\(Units.number(b.mean, maxFraction: 0)) ± \(Units.number(b.standardDeviation, maxFraction: 0))\(unit) over \(b.days) days"
-        }
-        if heart.hrvIsLow, let b = heart.hrvBaseline {
-            return "HRV is more than one SD below your usual (\(range(b, " ms"))), so today is 5% lighter."
-        }
-        if heart.restingHeartRateIsHigh, let b = heart.restingHeartRateBaseline {
-            return "Resting HR is more than one SD above your usual (\(range(b, ""))), so today is 5% lighter."
-        }
-        if heart.hrvBaseline == nil && heart.restingHeartRateBaseline == nil {
-            return "Within range once \(HeartRateRule.minimumBaselineDays) days of readings have built a baseline."
-        }
-        return "Within your usual range. Loads unchanged."
-    }
-
-    private func readinessSummary(_ entry: ReadinessEntry) -> String {
-        var parts: [String] = []
-        if let sleep = entry.sleepHours { parts.append("Slept \(Units.number(sleep)) h\(entry.sleepFromHealth ? " (Health)" : "")") }
-        let sore = entry.soreMuscles.map(\.displayName).sorted()
-        if !sore.isEmpty { parts.append("Sore: \(sore.joined(separator: ", "))") }
-        return parts.joined(separator: " · ")
+    /// The muscles today's lifts work hard enough for soreness to matter.
+    private func sorenessMuscles(_ today: Today) -> [Muscle] {
+        Set(today.plan.flatMap { $0.exercise.muscles.filter { $0.weight >= 0.5 }.map(\.muscle) })
+            .sorted { $0.displayName < $1.displayName }
     }
 
     @ViewBuilder private func sessionSection(_ today: Today) -> some View {
