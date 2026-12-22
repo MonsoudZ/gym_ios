@@ -15,25 +15,8 @@ struct StallBadge: View {
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(.orange.opacity(0.2), in: Capsule())
             .foregroundStyle(.orange)
+            // Wraps rather than truncates where a stacked row gives it less room.
+            .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(text)
-    }
-}
-
-struct MacroProgressRow: View {
-    var label: String
-    var eaten: Double
-    var target: Double
-    var unit: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(label)
-                Spacer()
-                Text("\(Units.number(eaten, maxFraction: 0)) / \(Units.number(target, maxFraction: 0)) \(unit)")
-                    .monospacedDigit().foregroundStyle(.secondary)
-            }
-            ProgressView(value: min(eaten, target), total: max(target, 1))
-        }
     }
 }

@@ -21,6 +21,7 @@ struct SetRow: View {
     private enum Field: Hashable { case weight, reps }
     @FocusState private var focused: Field?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var rpeWidth = SetColumns.rpeWidth
     /// Bumped on every stepper tap so the haptic fires once per step.
     @State private var steps = 0
 
@@ -58,20 +59,21 @@ struct SetRow: View {
                     }
                     HStack(spacing: 8) {
                         repsStepper
-                        rpeMenu
+                        rpeMenu.frame(width: rpeWidth)
                     }
                 }
             } else {
-                HStack(spacing: 5) {
+                // Columns shared with SetColumnsHeader: the steppers split the width, RPE is fixed.
+                HStack(spacing: SetColumns.spacing) {
                     leading
                     weightStepper
                     repsStepper
-                    Spacer(minLength: 0)
-                    rpeMenu
+                    rpeMenu.frame(width: rpeWidth)
                 }
             }
         }
-        .opacity(showsDoneButton && isDone ? 0.55 : 1)
+        // Dimmed only a little: a done set still has to be checked at a glance.
+        .opacity(showsDoneButton && isDone ? 0.75 : 1)
         .listRowBackground(showsDoneButton && isDone ? Color.green.opacity(0.08) : nil)
         .animation(.snappy, value: isDone)
         .sensoryFeedback(.selection, trigger: steps)
@@ -92,7 +94,7 @@ struct SetRow: View {
             if showsDoneButton {
                 doneButton
             } else {
-                setNumber.frame(width: 30, height: 30)
+                setNumber.frame(width: SetColumns.leadingWidth(showsDoneButton: false), height: 30)
             }
         }
     }
@@ -118,9 +120,7 @@ struct SetRow: View {
             TextField("—", value: displayWeight, format: .number.precision(.fractionLength(0...1)))
                 .keyboardType(.decimalPad)
                 .focused($focused, equals: .weight)
-                .frame(minWidth: 40)
                 .accessibilityLabel("Weight in \(unit)")
-            Text(unit).font(.caption2).foregroundStyle(.secondary).fixedSize()
         }
     }
 
@@ -130,9 +130,7 @@ struct SetRow: View {
             TextField("—", value: displayReps, format: .number)
                 .keyboardType(.numberPad)
                 .focused($focused, equals: .reps)
-                .frame(minWidth: 24)
                 .accessibilityLabel("Reps")
-            Text("reps").font(.caption2).foregroundStyle(.secondary).fixedSize()
         }
     }
 
@@ -194,18 +192,18 @@ struct SetRow: View {
                 Button("Clear RPE", role: .destructive) { set.rpe = nil }
             }
         } label: {
+            // The column header says RPE, so a set value is just the number.
             HStack(spacing: 2) {
-                Text(set.rpe.map { "RPE \(Units.number($0))" } ?? "RPE")
-                    .font(.footnote.monospacedDigit())
+                Text(set.rpe.map { Units.number($0) } ?? "—")
+                    .font(.body.monospacedDigit())
                     .lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             .foregroundStyle(set.rpe == nil ? Color.secondary : Color.primary)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 6)
-            .background(.quaternary, in: Capsule())
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .fixedSize()
         .accessibilityLabel(set.rpe.map { Units.rpeLabel($0) } ?? "RPE not set")
         .accessibilityHint("How hard the set felt, 6 to 10, as reps left in the tank")
     }
@@ -227,7 +225,7 @@ struct SetRow: View {
             }
             .frame(width: 30, height: 30)
             // Drawn at 30 pt, hit at 44: it is tapped mid-set, often with chalky or sweaty hands.
-            .frame(width: 44, height: 44)
+            .frame(width: SetColumns.leadingWidth(showsDoneButton: true), height: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -262,10 +260,11 @@ private struct StepField<Content: View>: View {
             HStack(spacing: 3) { content }
                 .multilineTextAlignment(.center)
                 .font(.body.monospacedDigit())
-                .padding(.horizontal, 2)
+                .frame(maxWidth: .infinity)
             stepButton("plus", action: increase, label: increaseLabel)
         }
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(maxWidth: .infinity)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func stepButton(_ symbol: String, action: @escaping () -> Void, label: String) -> some View {
@@ -279,5 +278,36 @@ private struct StepField<Content: View>: View {
         .buttonRepeatBehavior(.enabled)
         .foregroundStyle(Color.accentColor)
         .accessibilityLabel(label)
+    }
+}
+
+/// The set table's column widths, shared by every SetRow and the header above them.
+enum SetColumns {
+    static let spacing: CGFloat = 6
+    static let rpeWidth: CGFloat = 58
+    static func leadingWidth(showsDoneButton: Bool) -> CGFloat { showsDoneButton ? 44 : 30 }
+}
+
+/// "SET · LB · REPS · RPE" above an exercise's sets, so the rows need no unit of their own.
+/// Hidden at the accessibility sizes, where a row stacks and the columns no longer line up.
+struct SetColumnsHeader: View {
+    var unit: String
+    var showsDoneButton = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var rpeWidth = SetColumns.rpeWidth
+
+    var body: some View {
+        if !dynamicTypeSize.isAccessibilitySize {
+            HStack(spacing: SetColumns.spacing) {
+                Text("Set").frame(width: SetColumns.leadingWidth(showsDoneButton: showsDoneButton))
+                Text(unit).frame(maxWidth: .infinity)
+                Text("Reps").frame(maxWidth: .infinity)
+                Text("RPE").frame(width: rpeWidth)
+            }
+            .font(.caption2.weight(.semibold))
+            .textCase(.uppercase)
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
+        }
     }
 }

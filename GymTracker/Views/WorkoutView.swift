@@ -29,7 +29,7 @@ struct WorkoutView: View {
             ForEach(session.orderedExercises, id: \.persistentModelID) { exercise in
                 let exerciseSets = session.sets(for: exercise)
                 Section {
-                    lastTimeRow(exercise)
+                    tableHeader(exercise)
                     ForEach(Array(exerciseSets.enumerated()), id: \.element.persistentModelID) { index, set in
                         // Working sets are numbered among themselves, so warm-ups do not shift "set 1".
                         let workingNumber = exerciseSets.prefix(index + 1).filter { !$0.isWarmup }.count
@@ -174,13 +174,24 @@ struct WorkoutView: View {
         .accessibilityLabel("\(exercise.name) options")
     }
 
-    @ViewBuilder private func lastTimeRow(_ exercise: Exercise) -> some View {
-        if let last = exercise.sessionResults().last, let weight = ProgressionEngine.topWorkingWeight(last.sets) {
-            let reps = last.sets.filter { !$0.isWarmup }.map { "\($0.reps)" }.joined(separator: ", ")
-            let rpe = last.sets.compactMap(\.rpe).max().map { " @ \(Units.rpeLabel($0))" } ?? ""
-            Text("Last: \(Units.weight(weight, metric: metric)) × \(reps)\(rpe)")
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+    /// Last session's sets, in the app's one set format, over the column names.
+    private func tableHeader(_ exercise: Exercise) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let last = exercise.sessionResults().last {
+                let sets = Units.sets(last.sets, metric: metric)
+                if !sets.isEmpty {
+                    Label {
+                        Text("Last time: \(sets)")
+                    } icon: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+            }
+            SetColumnsHeader(unit: metric ? "kg" : "lb")
         }
+        .listRowSeparator(.hidden, edges: .bottom)
     }
 
     private func startRest(after exercise: Exercise) {

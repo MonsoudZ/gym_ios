@@ -52,6 +52,8 @@ struct SessionEditorView: View {
                 let exerciseSets = session.sets(for: exercise)
                 let verdict = verdict(for: exerciseSets, exercise: exercise)
                 Section {
+                    SetColumnsHeader(unit: metric ? "kg" : "lb", showsDoneButton: false)
+                        .listRowSeparator(.hidden, edges: .bottom)
                     ForEach(Array(exerciseSets.enumerated()), id: \.element.persistentModelID) { index, set in
                         let workingNumber = exerciseSets.prefix(index + 1).filter { !$0.isWarmup }.count
                         SetRow(set: set, displayNumber: workingNumber, unit: metric ? "kg" : "lb",

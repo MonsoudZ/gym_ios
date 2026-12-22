@@ -107,11 +107,12 @@ struct NutritionView: View {
                      : "Adaptive: measured expenditure \(Units.number(snap.baseKcal, maxFraction: 0)) kcal, \(settings.goal.label.lowercased()) at \(Units.percent(settings.goalRatePercentPerWeek))/week.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            MacroProgressRow(label: "Calories", eaten: snap.eatenToday.kcal, target: snap.targetKcal, unit: "kcal")
-            MacroProgressRow(label: "Protein", eaten: snap.eatenToday.protein, target: snap.macros.protein, unit: "g")
-            MacroProgressRow(label: "Fat", eaten: snap.eatenToday.fat, target: snap.macros.fat, unit: "g")
-            MacroProgressRow(label: "Carbs", eaten: snap.eatenToday.carbs, target: snap.macros.carbs, unit: "g")
-            MacroProgressRow(label: "Fibre", eaten: snap.eatenToday.fibre, target: snap.macros.fibre, unit: "g")
+            IntakeSummary(kcalEaten: snap.eatenToday.kcal, kcalTarget: snap.targetKcal, macros: [
+                .init(name: "Protein", eaten: snap.eatenToday.protein, target: snap.macros.protein),
+                .init(name: "Carbs", eaten: snap.eatenToday.carbs, target: snap.macros.carbs),
+                .init(name: "Fat", eaten: snap.eatenToday.fat, target: snap.macros.fat),
+                .init(name: "Fibre", eaten: snap.eatenToday.fibre, target: snap.macros.fibre),
+            ])
         }
     }
 
@@ -299,10 +300,16 @@ struct NutritionView: View {
             dayPicker
             let entries = intake.filter { calendar.isDate($0.date, inSameDayAs: shownDay) }
             if entries.isEmpty {
-                EmptyState(showingToday ? "Nothing logged today" : "Nothing logged", systemImage: "fork.knife",
-                           description: showingToday ? "Log what you eat and the target above fills in." : "Add what you ate on \(shownDayLabel.lowercased()) and the expenditure estimate uses it.") {
-                    Button("Add food") { showAddFood = true }
+                // Inline rather than a full-page empty state: the tab has more below it.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(showingToday ? "Nothing logged today" : "Nothing logged").font(.headline)
+                    Text(showingToday ? "Log what you eat and the target above fills in." : "Add what you ate on \(shownDayLabel.lowercased()) and the expenditure estimate uses it.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    Button("Add food", systemImage: "plus") { showAddFood = true }
+                        .buttonStyle(.borderedProminent)
+                        .padding(.top, 4)
                 }
+                .padding(.vertical, 6)
             } else if !showingToday {
                 let kcal = entries.reduce(0) { $0 + $1.kcal }
                 let protein = entries.reduce(0) { $0 + $1.protein }

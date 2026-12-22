@@ -278,8 +278,9 @@ struct TodayView: View {
         Section("Nutrition") {
             if let settings {
                 let snap = NutritionService.snapshot(settings: settings, weights: weights, intake: intake)
-                MacroProgressRow(label: "Calories", eaten: snap.eatenToday.kcal, target: snap.targetKcal, unit: "kcal")
-                MacroProgressRow(label: "Protein", eaten: snap.eatenToday.protein, target: snap.macros.protein, unit: "g")
+                IntakeSummary(kcalEaten: snap.eatenToday.kcal, kcalTarget: snap.targetKcal, macros: [
+                    .init(name: "Protein", eaten: snap.eatenToday.protein, target: snap.macros.protein),
+                ])
                 if snap.isProvisional {
                     Text(NutritionSnapshot.provisionalNote)
                         .font(.caption).foregroundStyle(.secondary)
