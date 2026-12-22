@@ -57,7 +57,7 @@ struct WorkoutView: View {
                                 context.saveOrLog()
                             }
                         }
-                        Spacer(minLength: 0)
+                    } trailing: {
                         Button("Add set", systemImage: "plus") {
                             session.addSet(for: exercise, in: context)
                             context.saveOrLog()

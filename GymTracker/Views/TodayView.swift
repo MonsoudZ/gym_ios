@@ -228,7 +228,7 @@ struct TodayView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             AdaptiveStack {
                                 Text(item.exercise.name).font(.body.weight(.medium))
-                                Spacer(minLength: 0)
+                            } trailing: {
                                 if let action = item.prescription.stallAction {
                                     StallBadge(action: action, streak: item.prescription.stallStreak)
                                 } else if item.prescription.lastVerdict == .progressed {

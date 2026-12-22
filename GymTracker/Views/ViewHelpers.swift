@@ -79,18 +79,26 @@ extension View {
     func fieldWidth(_ base: CGFloat) -> some View { modifier(FieldWidth(base)) }
 }
 
-/// Side by side, or stacked at the accessibility text sizes, where a name and a badge (or two
-/// buttons) no longer fit on one line and would break mid-word. Use `Spacer(minLength: 0)`
-/// between the parts, so a stacked row gains no gap.
-struct AdaptiveStack<Content: View>: View {
+/// `leading` and `trailing` at either end of a line, or stacked at the accessibility text sizes,
+/// where a name and a badge (or two buttons) no longer fit on one line and would break mid-word.
+/// The spacer between them exists only side by side: stacked, it would stretch the row.
+struct AdaptiveStack<Leading: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ViewBuilder var content: Content
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 4) { content }
+            VStack(alignment: .leading, spacing: 4) {
+                leading
+                trailing
+            }
         } else {
-            HStack { content }
+            HStack {
+                leading
+                Spacer()
+                trailing
+            }
         }
     }
 }
