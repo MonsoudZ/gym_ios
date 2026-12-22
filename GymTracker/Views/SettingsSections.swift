@@ -23,8 +23,6 @@ struct UnitsSection: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
-        } header: {
-            Text("Units")
         } footer: {
             Text("Weights are stored in kilograms and shown in your unit. Lift increments follow the unit: 5 lb and 10 lb plates, or 2.5 kg and 5 kg.")
         }
@@ -76,8 +74,6 @@ struct RemindersSection: View {
                 }
                 .font(.subheadline)
             }
-        } header: {
-            Text("Reminders")
         } footer: {
             Text("Only on days when today's weight or food is still missing. Logging both daily makes the calorie target adaptive sooner.")
         }
@@ -124,8 +120,6 @@ struct HealthSection: View {
                 Text("Health is not available on this device.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-        } header: {
-            Text("Health")
         } footer: {
             Text("A morning well off your 7-day heart baseline makes today 5% lighter, never heavier. Sleep and bodyweight fill in what you haven't typed; what you type wins.")
         }
@@ -230,7 +224,7 @@ struct GoalSection: View {
     }
 
     var body: some View {
-        Section("Goal") {
+        Section {
             // In the setter, not an onChange, like Units and Rep ranges: a restore also sets the
             // goal, and must keep the rate, adjustment and protein it restored with it.
             Picker("Goal", selection: Binding(get: { settings.goal }, set: { goal in
@@ -314,8 +308,6 @@ struct ProfileSection: View {
                                                   set: { settings.assumedWeightKg = Units.kg(fromLb: $0) }),
                                    unit: "lb", range: 80...550)
             }
-        } header: {
-            Text("Profile")
         } footer: {
             Text("Used only for the provisional calorie estimate before the app has measured your expenditure. Tap a number to type it.")
         }
