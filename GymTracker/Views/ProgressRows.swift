@@ -120,6 +120,7 @@ struct VolumeChart: View {
                 ForEach(rows, id: \.muscle) { row in
                     BarMark(x: .value("Sets", row.sets), y: .value("Muscle", row.muscle.displayName))
                         .foregroundStyle(color(for: VolumeTracker.band(row.sets)))
+                        .cornerRadius(3)
                         .annotation(position: .trailing) {
                             let band = VolumeTracker.band(row.sets)
                             Text(band.shortLabel.isEmpty ? Units.number(row.sets) : "\(Units.number(row.sets)) · \(band.shortLabel)")

@@ -56,6 +56,7 @@ struct MuscleVolumeHistoryView: View {
                 let sets = week.sets[muscle] ?? 0
                 BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Sets", sets))
                     .foregroundStyle(color(VolumeTracker.band(sets)).opacity(week.isCurrent ? 0.45 : 1))
+                    .cornerRadius(3)
             }
             RuleMark(y: .value("Minimum", VolumeTracker.minimumWeeklySets))
                 .foregroundStyle(.secondary).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))

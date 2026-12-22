@@ -121,6 +121,7 @@ struct SetRow: View {
                 .keyboardType(.decimalPad)
                 .focused($focused, equals: .weight)
                 .accessibilityLabel("Weight in \(unit)")
+            unitLabel(unit)
         }
     }
 
@@ -131,6 +132,14 @@ struct SetRow: View {
                 .keyboardType(.numberPad)
                 .focused($focused, equals: .reps)
                 .accessibilityLabel("Reps")
+            unitLabel("reps")
+        }
+    }
+
+    /// Only where the row stacks: otherwise the column header names the unit.
+    @ViewBuilder private func unitLabel(_ text: String) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            Text(text).font(.caption2).foregroundStyle(.secondary).fixedSize()
         }
     }
 

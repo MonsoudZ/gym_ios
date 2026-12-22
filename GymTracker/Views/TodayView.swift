@@ -130,6 +130,10 @@ struct TodayView: View {
         if let headline = today.headline, let settings {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("Next up · \(Units.count(today.plan.count, "exercise"))")
+                        .font(.caption.weight(.semibold))
+                        .textCase(.uppercase)
+                        .foregroundStyle(.secondary)
                     dayPicker(today)
                     Text(headlineText(headline, metric: settings.usesMetric))
                         .font(.headline.monospacedDigit())

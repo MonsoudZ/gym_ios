@@ -53,6 +53,7 @@ struct WeeksChart: View {
             ForEach(review.weeks, id: \.start) { week in
                 BarMark(x: .value("Week", week.start, unit: .weekOfYear), y: .value("Workouts", week.sessions))
                     .foregroundStyle(color(week))
+                    .cornerRadius(3)
             }
             if review.weeklyTarget > 0 {
                 RuleMark(y: .value("Target", review.weeklyTarget))

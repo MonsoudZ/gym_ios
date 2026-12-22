@@ -98,21 +98,20 @@ struct NutritionView: View {
     }
 
     private func targetSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
-        Section("Today's target") {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(Units.number(snap.targetKcal, maxFraction: 0)) kcal")
-                    .font(.title.bold().monospacedDigit())
-                Text(snap.isProvisional
-                     ? NutritionSnapshot.provisionalNote
-                     : "Adaptive: measured expenditure \(Units.number(snap.baseKcal, maxFraction: 0)) kcal, \(settings.goal.label.lowercased()) at \(Units.percent(settings.goalRatePercentPerWeek))/week.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
+        // The ring says what is left; the target and where it came from sit under the card.
+        Section {
             IntakeSummary(kcalEaten: snap.eatenToday.kcal, kcalTarget: snap.targetKcal, macros: [
                 .init(name: "Protein", eaten: snap.eatenToday.protein, target: snap.macros.protein),
                 .init(name: "Carbs", eaten: snap.eatenToday.carbs, target: snap.macros.carbs),
                 .init(name: "Fat", eaten: snap.eatenToday.fat, target: snap.macros.fat),
                 .init(name: "Fibre", eaten: snap.eatenToday.fibre, target: snap.macros.fibre),
             ])
+        } header: {
+            Text("Today")
+        } footer: {
+            Text("Target \(Units.number(snap.targetKcal, maxFraction: 0)) kcal. " + (snap.isProvisional
+                 ? NutritionSnapshot.provisionalNote
+                 : "Adaptive: measured expenditure \(Units.number(snap.baseKcal, maxFraction: 0)) kcal, \(settings.goal.label.lowercased()) at \(Units.percent(settings.goalRatePercentPerWeek))/week."))
         }
     }
 
