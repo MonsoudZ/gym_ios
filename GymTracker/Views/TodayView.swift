@@ -108,7 +108,7 @@ struct TodayView: View {
                     } footer: {
                         Text("A workout stays here until it is finished or discarded. Discarding one with logged sets loses them.")
                     }
-                    .confirmationDialog("Discard \(inProgress.templateDayName)? \(inProgress.loggedSetCount) logged set\(inProgress.loggedSetCount == 1 ? "" : "s") will be lost.",
+                    .confirmationDialog("Discard \(inProgress.templateDayName)? \(Units.count(inProgress.loggedSetCount, "logged set")) will be lost.",
                                         isPresented: $confirmDiscard, titleVisibility: .visible) {
                         Button("Discard workout", role: .destructive) { discard(inProgress) }
                         Button("Keep it", role: .cancel) {}

@@ -61,10 +61,10 @@ enum WorkoutImportService {
         let done = importedKeys(context: context)
         // A workout that already exists here with the same start and name is the same workout:
         // the app's own export brought back onto the phone it came from must not double history.
-        let existing = Set(((try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []).map { sameWorkoutKey(date: $0.date, name: $0.templateDayName) })
+        let existing = Set(context.all(WorkoutSession.self).map { sameWorkoutKey(date: $0.date, name: $0.templateDayName) })
         var byID = Dictionary(exercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var created: [String: Exercise] = [:]
-        let repStyle = (try? context.fetch(FetchDescriptor<UserSettings>()).first)?.repStyle ?? .balanced
+        let repStyle = context.settings?.repStyle ?? .balanced
 
         func exercise(for name: String) -> Exercise? {
             switch mapping[name] ?? .skip {

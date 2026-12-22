@@ -163,7 +163,7 @@ struct TrainingReviewView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(lift.name)
                 if let change = lift.change, let percent = lift.changePercent {
-                    Text("\(Units.signedEstimate(change, metric: metric)) (\(Units.percent(percent)))")
+                    Text("\(Units.signedEstimate(change, metric: metric)) (\(Units.percent(percent, maxFraction: 1)))")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }

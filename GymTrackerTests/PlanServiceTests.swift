@@ -356,7 +356,7 @@ final class PlanServiceTests: XCTestCase {
         let mistaken = settings.applyAdjustment(Adjustment(kcal: -150, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(12, hour: 9))
         context.saveOrLog()
 
-        settings.undoAdjustment(mistaken, previousDate: october(5, hour: 9), in: context)
+        settings.undoAdjustment(mistaken, in: context)
         context.saveOrLog()
 
         XCTAssertEqual(settings.cumulativeAdjustmentKcal, -100)

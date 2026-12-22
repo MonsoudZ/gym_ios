@@ -6,6 +6,16 @@ final class NutritionEngineTests: XCTestCase {
     private var today: Date { cal.startOfDay(for: .now) }
     private func day(_ offset: Int) -> Date { cal.date(byAdding: .day, value: offset, to: today)! }
 
+    func testBaselineTakesThePointAtOrBeforeTheWindowElseAFirstPointWithinAWeekOfIt() {
+        let full = [DatedValue(date: day(-90), value: 1), DatedValue(date: day(-80), value: 2), DatedValue(date: day(0), value: 3)]
+        XCTAssertEqual(NutritionEngine.baseline(in: full, daysBeforeLatest: 84)?.value, 1)
+        let shortByDays = [DatedValue(date: day(-80), value: 2), DatedValue(date: day(0), value: 3)]
+        XCTAssertEqual(NutritionEngine.baseline(in: shortByDays, daysBeforeLatest: 84)?.value, 2, "four days short still counts")
+        let shortByWeeks = [DatedValue(date: day(-60), value: 2), DatedValue(date: day(0), value: 3)]
+        XCTAssertNil(NutritionEngine.baseline(in: shortByWeeks, daysBeforeLatest: 84))
+        XCTAssertNil(NutritionEngine.baseline(in: [DatedValue(date: day(0), value: 3)], daysBeforeLatest: 0), "not against itself")
+    }
+
     func testTrendSeedsWithFirstValueThenSmooths() {
         let trend = NutritionEngine.trend([DatedValue(date: day(-2), value: 80), DatedValue(date: day(-1), value: 82)])
         XCTAssertEqual(trend[0].value, 80)

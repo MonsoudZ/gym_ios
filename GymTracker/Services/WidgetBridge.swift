@@ -40,7 +40,7 @@ enum WidgetBridge {
     }
 
     static func liftSnapshot(context: ModelContext, now: Date) -> LiftSnapshot? {
-        guard let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first,
+        guard let settings = context.settings,
               let programs = try? context.fetch(FetchDescriptor<Program>(sortBy: [SortDescriptor(\.createdAt)])),
               let program = settings.activeProgram(in: programs),
               let exercises = try? context.fetch(FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.name)])),
@@ -64,7 +64,7 @@ enum WidgetBridge {
 
         let completed = sessions.filter(\.isCompleted)
         guard let day = PlanService.day(in: program, chosenID: settings.chosenDayID, completedSessions: completed) else { return nil }
-        let readinessEntries = (try? context.fetch(FetchDescriptor<ReadinessEntry>())) ?? []
+        let readinessEntries = context.all(ReadinessEntry.self)
         let todayEntry = ReadinessEntry.entry(for: now, in: readinessEntries)
         let readiness = todayEntry.map(\.readiness).flatMap { $0.hasAnyInput ? $0 : nil }
         let plan = PlanService.plan(day: day, exercises: exercises, completedSessions: completed, readiness: readiness, metric: metric)
@@ -89,7 +89,7 @@ enum WidgetBridge {
 
     static func nutritionSnapshot(context: ModelContext, now: Date) -> NutritionWidgetSnapshot? {
         let cutoff = Calendar.current.date(byAdding: .day, value: -NutritionService.intakeLookbackDays, to: now) ?? .distantPast
-        guard let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first,
+        guard let settings = context.settings,
               let weights = try? context.fetch(FetchDescriptor<BodyweightEntry>(sortBy: [SortDescriptor(\.date)])),
               let intake = try? context.fetch(FetchDescriptor<IntakeEntry>(predicate: #Predicate { $0.date >= cutoff })) else { return nil }
         let snap = NutritionService.snapshot(settings: settings, weights: weights, intake: intake, asOf: now)

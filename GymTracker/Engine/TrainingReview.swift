@@ -246,7 +246,7 @@ nonisolated struct TrainingReview: Hashable, Sendable {
                 parts.append("\(last.sessions) of \(review.weeklyTarget) workouts last week")
             }
             let climbing = review.count(.climbing)
-            if climbing > 0 { parts.append("\(climbing) lift\(climbing == 1 ? "" : "s") climbing") }
+            if climbing > 0 { parts.append("\(Units.count(climbing, "lift")) climbing") }
             if review.streakWeeks >= 2 { parts.append("\(review.streakWeeks) weeks in a row on target") }
             notes.append(ReviewNote(kind: .onTrack, text: parts.isEmpty ? "On track. Keep logging and the review fills in." : "On track: \(parts.joined(separator: ", "))."))
         }

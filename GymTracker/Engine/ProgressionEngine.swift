@@ -384,7 +384,7 @@ nonisolated enum ProgressionEngine {
                 result.weight = lastWeight
                 let missing = topSetsMissingRPE(last.sets, config: config)
                 result.reason = missing > 0
-                    ? "Same weight. \(missing) set\(missing == 1 ? "" : "s") hit \(high) reps with no RPE logged, which counts as RPE 10. Log RPE to progress."
+                    ? "Same weight. \(Units.count(missing, "set")) hit \(high) reps with no RPE logged, which counts as RPE 10. Log RPE to progress."
                     : "Same weight. Chase \(high) reps on every set."
             case .failed:
                 result.weight = lastWeight

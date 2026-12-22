@@ -6,7 +6,7 @@ struct BlockSummary: View {
     var metric: Bool
 
     private var facts: String {
-        var parts = ["\(Units.number(block.averagePerWeek, maxFraction: 1)) workouts a week"]
+        var parts = [Units.count(block.sessions, "workout")]
         if let bodyweight = block.bodyweight {
             parts.append("weight \(Units.signedWeight(bodyweight.change, metric: metric, zero: "no change"))")
         }
@@ -59,7 +59,7 @@ struct BlockReviewView: View {
                                 Text("\(Units.estimate(lift.e1RM.from.value, metric: metric)) → \(Units.estimate(lift.e1RM.to.value, metric: metric))")
                                     .font(.subheadline.monospacedDigit())
                                 if let percent = lift.e1RM.percent {
-                                    Text(Units.signed(percent) { Units.number($0, maxFraction: 1) } + "%")
+                                    Text(Units.percent(percent, maxFraction: 1))
                                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                 }
                             }

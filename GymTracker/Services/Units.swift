@@ -60,13 +60,19 @@ nonisolated enum Units {
         return text
     }
 
+    /// "1 week", "3 weeks"; `plural` for words that do not just take an s.
+    static func count(_ n: Int, _ singular: String, _ plural: String? = nil) -> String {
+        "\(n) \(n == 1 ? singular : plural ?? singular + "s")"
+    }
+
     static func number(_ value: Double, maxFraction: Int = 1) -> String {
         value.formatted(.number.precision(.fractionLength(0...maxFraction)))
     }
 
-    /// "+0.25%", "−0.4%", "0%".
-    static func percent(_ value: Double) -> String {
-        signed(value) { number($0, maxFraction: 2) } + "%"
+    /// "+0.25%", "−0.4%", "0%". Two decimals suit a weekly bodyweight rate; one is enough for a
+    /// lift's change.
+    static func percent(_ value: Double, maxFraction: Int = 2) -> String {
+        signed(value) { number($0, maxFraction: maxFraction) } + "%"
     }
 
     /// A change with its sign, the same on every screen: "+2.5 kg", "−1.2 cm" (a true minus, not

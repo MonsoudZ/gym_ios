@@ -121,12 +121,13 @@ nonisolated enum WorkoutImportParser {
     private static func parseStrong(_ table: CSVTable, assumedUnit: WeightUnit, timeZone: TimeZone) -> WorkoutImport {
         var builder = Builder(source: .strong)
         let unitColumn = table.hasColumn("Weight Unit")
+        let dates = DateParser(formats: ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"], timeZone: timeZone)
         for row in table.rows {
             let order = (table.value(row, "Set Order") ?? "").lowercased()
             if order.contains("rest timer") || order.hasPrefix("note") { continue }
             guard let exercise = table.value(row, "Exercise Name"),
                   let dateText = table.value(row, "Date"),
-                  let date = strongDate(dateText, timeZone: timeZone),
+                  let date = dates.date(dateText),
                   let reps = reps(table.value(row, "Reps")) else { builder.skipped += 1; continue }
             var unit = assumedUnit
             if unitColumn, let text = table.value(row, "Weight Unit") {
@@ -142,18 +143,11 @@ nonisolated enum WorkoutImportParser {
         return builder.finish(unitFromFile: unitColumn)
     }
 
-    private static func strongDate(_ text: String?, timeZone: TimeZone) -> Date? {
-        guard let text else { return nil }
-        for format in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd"] {
-            if let date = date(text, format: format, timeZone: timeZone) { return date }
-        }
-        return isoDate(text)
-    }
-
     // MARK: Hevy
 
     private static func parseHevy(_ table: CSVTable, assumedUnit: WeightUnit, timeZone: TimeZone) -> WorkoutImport {
         var builder = Builder(source: .hevy)
+        let dates = DateParser(formats: ["d MMM yyyy, HH:mm", "d MMM yyyy, h:mm a", "yyyy-MM-dd HH:mm:ss"], timeZone: timeZone)
         let weightColumn: String
         let unit: WeightUnit
         let unitFromFile: Bool
@@ -167,7 +161,7 @@ nonisolated enum WorkoutImportParser {
         for row in table.rows {
             guard let exercise = table.value(row, "exercise_title"),
                   let dateText = table.value(row, "start_time"),
-                  let date = hevyDate(dateText, timeZone: timeZone),
+                  let date = dates.date(dateText),
                   let reps = reps(table.value(row, "reps")) else { builder.skipped += 1; continue }
             let weight = CSVTable.number(table.value(row, weightColumn)) ?? 0
             guard weight >= 0 else { builder.skipped += 1; continue }
@@ -178,14 +172,6 @@ nonisolated enum WorkoutImportParser {
                         notes: table.value(row, "description"))
         }
         return builder.finish(unitFromFile: unitFromFile)
-    }
-
-    private static func hevyDate(_ text: String?, timeZone: TimeZone) -> Date? {
-        guard let text else { return nil }
-        for format in ["d MMM yyyy, HH:mm", "d MMM yyyy, h:mm a", "yyyy-MM-dd HH:mm:ss"] {
-            if let date = date(text, format: format, timeZone: timeZone) { return date }
-        }
-        return isoDate(text)
     }
 
     // MARK: Shared
@@ -226,17 +212,33 @@ nonisolated enum WorkoutImportParser {
         return value
     }
 
-    private static func date(_ text: String, format: String, timeZone: TimeZone) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = format
-        return formatter.date(from: text)
-    }
+    /// The export's date formats, tried in order, then ISO 8601. The formatters are made once per
+    /// file: a few years of sets is thousands of rows, and a formatter is slow to make.
+    private final class DateParser {
+        private let formatters: [DateFormatter]
+        private let isoWithFraction: ISO8601DateFormatter = {
+            let formatter = ISO8601DateFormatter()
+            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return formatter
+        }()
+        private let iso = ISO8601DateFormatter()
 
-    private static func isoDate(_ text: String) -> Date? {
-        let withFraction = ISO8601DateFormatter()
-        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return withFraction.date(from: text) ?? ISO8601DateFormatter().date(from: text)
+        init(formats: [String], timeZone: TimeZone) {
+            formatters = formats.map { format in
+                let formatter = DateFormatter()
+                formatter.locale = Locale(identifier: "en_US_POSIX")
+                formatter.timeZone = timeZone
+                formatter.dateFormat = format
+                return formatter
+            }
+        }
+
+        func date(_ text: String?) -> Date? {
+            guard let text else { return nil }
+            for formatter in formatters {
+                if let date = formatter.date(from: text) { return date }
+            }
+            return isoWithFraction.date(from: text) ?? iso.date(from: text)
+        }
     }
 }

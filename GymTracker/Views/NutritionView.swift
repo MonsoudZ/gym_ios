@@ -13,8 +13,6 @@ struct NutritionView: View {
     @State private var showAddFood = false
     @State private var showSaveMeal = false
     @State private var weightText = ""
-    /// The weekly check applied in this visit, so a mistaken tap can be taken back.
-    @State private var justApplied: (entry: AdjustmentEntry, previousDate: Date?)?
     @FocusState private var weightFieldFocused: Bool
     /// The day the food list and the weigh-in field refer to. Today by default; the arrows
     /// step back so a forgotten dinner or weigh-in can be put on the day it belongs to.
@@ -119,17 +117,19 @@ struct NutritionView: View {
 
     /// The week's calorie decision (DESIGN.md §3.3), at the top of the tab while it waits.
     @ViewBuilder private func weeklyCheckSection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
-        if let applied = justApplied, applied.entry.modelContext != nil, calendar.isDateInToday(applied.entry.date) {
+        // A check applied today can be taken back for the rest of the day, unless something else
+        // (a new goal in Settings) has moved the check date since.
+        if let applied = adjustments.first, applied.previousCheckDate != nil, calendar.isDateInToday(applied.date),
+           settings.lastAdjustmentDate == applied.date {
             Section {
                 HStack {
-                    Text(applied.entry.kcal == 0
+                    Text(applied.kcal == 0
                          ? "Calories held for the week."
-                         : "Applied \(Units.signed(Double(applied.entry.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day.")
+                         : "Applied \(Units.signed(Double(applied.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day.")
                     Spacer()
                     Button("Undo") {
-                        settings.undoAdjustment(applied.entry, previousDate: applied.previousDate, in: context)
+                        settings.undoAdjustment(applied, in: context)
                         context.saveOrLog()
-                        justApplied = nil
                     }
                 }
             } header: {
@@ -142,10 +142,8 @@ struct NutritionView: View {
                         .font(.headline)
                     if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
                     Button("Apply and start next week") {
-                        let previousDate = settings.lastAdjustmentDate
-                        let entry = settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
+                        settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
                         context.saveOrLog()
-                        justApplied = (entry, previousDate)
                     }
                     .buttonStyle(.borderedProminent)
                 }

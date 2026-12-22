@@ -21,7 +21,7 @@ enum AutoBackup {
     /// something to save. Never during UI tests, whose store is a throwaway fixture.
     static func runIfDue(context: ModelContext, now: Date = .now) {
         guard !ProcessInfo.processInfo.arguments.contains("--ui-testing"),
-              let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first, settings.autoBackupEnabled,
+              let settings = context.settings, settings.autoBackupEnabled,
               BackupSchedule.isDue(lastBackup: lastBackup, now: now) else { return }
         do {
             try run(context: context, now: now)

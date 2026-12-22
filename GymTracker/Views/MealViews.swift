@@ -8,7 +8,7 @@ struct MealRow: View {
         let totals = meal.totals()
         VStack(alignment: .leading, spacing: 2) {
             Text(meal.name).lineLimit(1)
-            Text("\(meal.components.count) food\(meal.components.count == 1 ? "" : "s") · \(Units.number(totals.kcal, maxFraction: 0)) kcal · P \(Units.number(totals.protein, maxFraction: 0)) · C \(Units.number(totals.carbs, maxFraction: 0)) · F \(Units.number(totals.fat, maxFraction: 0))")
+            Text("\(Units.count(meal.components.count, "food")) · \(Units.number(totals.kcal, maxFraction: 0)) kcal · P \(Units.number(totals.protein, maxFraction: 0)) · C \(Units.number(totals.carbs, maxFraction: 0)) · F \(Units.number(totals.fat, maxFraction: 0))")
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)

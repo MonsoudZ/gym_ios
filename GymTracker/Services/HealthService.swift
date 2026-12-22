@@ -129,7 +129,7 @@ enum HealthService {
     /// Health had filled in for features that are now off. Called when the app becomes active
     /// and when a setting changes.
     static func refresh(context: ModelContext, now: Date = .now) async {
-        let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first
+        let settings = context.settings
         await refreshReadiness(context: context, settings: settings, now: now)
         await refreshBodyweight(context: context, settings: settings, now: now)
     }
@@ -145,7 +145,7 @@ enum HealthService {
         if settings?.sleepFromHealthEnabled == true {
             sleep = await sleepSamples(now: now).map { .value(SleepRule.hoursAsleep($0, now: now)) } ?? .unavailable
         }
-        let entries = (try? context.fetch(FetchDescriptor<ReadinessEntry>())) ?? []
+        let entries = context.all(ReadinessEntry.self)
         if let entry = ReadinessEntry.entry(for: now, in: entries) {
             guard entry.applyHealth(heart: heart, sleep: sleep) else { return }
         } else {
@@ -160,7 +160,7 @@ enum HealthService {
         guard let settings, settings.bodyweightFromHealthEnabled, let samples = await weightSamples(now: now) else { return }
         let morning = BodyweightImport.morningWeights(samples)
         guard !morning.isEmpty else { return }
-        let entries = (try? context.fetch(FetchDescriptor<BodyweightEntry>())) ?? []
+        let entries = context.all(BodyweightEntry.self)
         let existing = entries.map { ExistingWeight(date: $0.date, kg: $0.kg, fromHealth: $0.fromHealth) }
         let changes = BodyweightImport.changes(morning: morning, existing: existing, dismissed: Set(settings.dismissedHealthWeighInDays))
         guard !changes.isEmpty else { return }

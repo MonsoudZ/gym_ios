@@ -163,7 +163,7 @@ enum NutritionImportService {
     static func alreadyPresent(_ file: NutritionImport, context: ModelContext) -> Int {
         switch file.kind {
         case .bodyweight:
-            let days = Set(((try? context.fetch(FetchDescriptor<BodyweightEntry>())) ?? []).map(\.date))
+            let days = Set(context.all(BodyweightEntry.self).map(\.date))
             return file.weighIns.filter { days.contains($0.day) }.count
         case .food:
             let keys = existingFoodKeys(context: context)
@@ -179,7 +179,7 @@ enum NutritionImportService {
         var outcome = Outcome()
         switch file.kind {
         case .bodyweight:
-            var days = Set(((try? context.fetch(FetchDescriptor<BodyweightEntry>())) ?? []).map(\.date))
+            var days = Set(context.all(BodyweightEntry.self).map(\.date))
             for weighIn in file.weighIns {
                 guard days.insert(weighIn.day).inserted else { outcome.skipped += 1; continue }
                 context.insert(BodyweightEntry(date: weighIn.day, kg: weighIn.kg, fromHealth: weighIn.fromHealth))
@@ -208,11 +208,11 @@ enum NutritionImportService {
     }
 
     private static func existingFoodKeys(context: ModelContext) -> Set<String> {
-        Set(((try? context.fetch(FetchDescriptor<IntakeEntry>())) ?? []).map { foodKey(date: $0.date, name: $0.name, kcal: $0.kcal) })
+        Set(context.all(IntakeEntry.self).map { foodKey(date: $0.date, name: $0.name, kcal: $0.kcal) })
     }
 
     private static func existingMeasurementKeys(context: ModelContext) -> Set<String> {
-        Set(((try? context.fetch(FetchDescriptor<MeasurementEntry>())) ?? []).map { measurementKey(day: $0.date, site: $0.siteRaw) })
+        Set(context.all(MeasurementEntry.self).map { measurementKey(day: $0.date, site: $0.siteRaw) })
     }
 
     nonisolated static func measurementKey(day: Date, site: String) -> String {

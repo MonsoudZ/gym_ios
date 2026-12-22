@@ -107,7 +107,7 @@ struct WorkoutSummaryView: View {
             let minutes = Int((duration / 60).rounded())
             parts.append(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(minutes) min")
         }
-        parts.append("\(report.workingSets) working set\(report.workingSets == 1 ? "" : "s")")
+        parts.append(Units.count(report.workingSets, "working set"))
         let lifted = metric ? report.tonnage : Units.lb(fromKg: report.tonnage)
         if lifted > 0 { parts.append("\(Units.number(lifted, maxFraction: 0)) \(metric ? "kg" : "lb") lifted") }
         return parts.joined(separator: " · ")

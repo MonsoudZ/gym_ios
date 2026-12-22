@@ -215,7 +215,7 @@ struct ExerciseProgressView: View {
     private func deloadText(_ deload: DeloadMark) -> String {
         let drop = "Deloaded \(Units.number(deload.percentDrop, maxFraction: 0))%: \(Units.weight(deload.fromWeight, metric: metric)) → \(Units.weight(deload.toWeight, metric: metric))"
         return deload.stalledSessionsBefore > 0
-            ? "\(drop), after stalling \(deload.stalledSessionsBefore) session\(deload.stalledSessionsBefore == 1 ? "" : "s")"
+            ? "\(drop), after stalling \(Units.count(deload.stalledSessionsBefore, "session"))"
             : drop
     }
 
@@ -223,15 +223,13 @@ struct ExerciseProgressView: View {
         HStack(alignment: .firstTextBaseline) {
             Text(label)
             Spacer()
-            if let latest = points.last,
-               let earlier = NutritionEngine.value(in: points, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latest.date)!) {
+            if let latest = points.last, let earlier = NutritionEngine.baseline(in: points, daysBeforeLatest: days) {
                 let delta = latest.value - earlier.value
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(Units.signedEstimate(delta, metric: metric))
                         .bold().monospacedDigit().foregroundStyle(delta >= 0 ? Color.green : Color.orange)
                     // Same window on the ratio, so a flat lift on a falling bodyweight shows as a gain.
-                    if let latestRel = relative.last,
-                       let earlierRel = NutritionEngine.value(in: relative, atOrBefore: Calendar.current.date(byAdding: .day, value: -days, to: latestRel.date)!) {
+                    if let latestRel = relative.last, let earlierRel = NutritionEngine.baseline(in: relative, daysBeforeLatest: days) {
                         let relDelta = latestRel.value - earlierRel.value
                         Text("\(Units.signed(relDelta) { Units.number($0, maxFraction: 2) })× bodyweight")
                             .font(.subheadline.monospacedDigit()).foregroundStyle(relDelta >= 0 ? Color.green : Color.orange)

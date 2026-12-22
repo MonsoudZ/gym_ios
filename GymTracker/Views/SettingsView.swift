@@ -320,7 +320,7 @@ private struct SettingsForm: View {
     private func backUpNow() {
         do {
             let urls = try AutoBackup.run(context: context)
-            backupMessage = urls.isEmpty ? "There is nothing logged yet." : "Saved \(urls.count) file\(urls.count == 1 ? "" : "s")."
+            backupMessage = urls.isEmpty ? "There is nothing logged yet." : "Saved \(Units.count(urls.count, "file"))."
         } catch {
             backupMessage = "Backup failed: \(error.localizedDescription)"
         }

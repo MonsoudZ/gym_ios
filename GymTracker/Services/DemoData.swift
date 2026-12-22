@@ -30,9 +30,9 @@ enum DemoData {
         let cal = Calendar.current
         let today = cal.startOfDay(for: now)
 
-        let weightDays = Set(((try? context.fetch(FetchDescriptor<BodyweightEntry>())) ?? []).map(\.date))
-        let intakeDays = Set(((try? context.fetch(FetchDescriptor<IntakeEntry>())) ?? []).map { cal.startOfDay(for: $0.date) })
-        let existingSessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        let weightDays = Set(context.all(BodyweightEntry.self).map(\.date))
+        let intakeDays = Set(context.all(IntakeEntry.self).map { cal.startOfDay(for: $0.date) })
+        let existingSessions = context.all(WorkoutSession.self)
         let demoSessions = existingSessions.filter { $0.importKey?.hasPrefix(importKeyPrefix) == true }
         let demoKeys = Set(demoSessions.compactMap(\.importKey))
         // The first demo session is the evening of the history's first day.
@@ -133,7 +133,7 @@ enum DemoData {
 
         // Waist and upper arm once a week, Sunday-ish mornings: the waist coming down with the
         // cut, the arm holding.
-        let measured = Set(((try? context.fetch(FetchDescriptor<MeasurementEntry>())) ?? []).map { "\($0.date)|\($0.siteRaw)" })
+        let measured = Set(context.all(MeasurementEntry.self).map { "\($0.date)|\($0.siteRaw)" })
         for week in 0...(Self.days / 7) {
             let date = cal.date(byAdding: .day, value: week * 7, to: start)!
             guard date <= today else { continue }

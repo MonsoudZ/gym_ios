@@ -65,7 +65,7 @@ enum LogReminders {
     /// Re-plans the reminders from what is logged right now. Call after anything is logged or
     /// deleted, when the app becomes active, and when the setting changes.
     static func refresh(context: ModelContext, now: Date = .now) {
-        let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first
+        let settings = context.settings
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 1, to: start)!

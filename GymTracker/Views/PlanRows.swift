@@ -6,7 +6,7 @@ struct StallBadge: View {
     var streak: Int
 
     private var text: String {
-        streak > 0 ? "\(action.label) · stalled \(streak) session\(streak == 1 ? "" : "s")" : action.label
+        streak > 0 ? "\(action.label) · stalled \(Units.count(streak, "session"))" : action.label
     }
 
     var body: some View {

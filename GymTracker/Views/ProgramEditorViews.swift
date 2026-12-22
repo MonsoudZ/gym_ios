@@ -47,7 +47,7 @@ struct ProgramsListView: View {
         .confirmationDialog(Text("Delete \(programToDelete?.name ?? "program")?"),
                             isPresented: Binding(isPresent: $programToDelete),
                             titleVisibility: .visible, presenting: programToDelete) { program in
-            Button("Delete program and \(program.days.count) day\(program.days.count == 1 ? "" : "s")", role: .destructive) { delete(program) }
+            Button("Delete program and \(Units.count(program.days.count, "day"))", role: .destructive) { delete(program) }
             Button("Keep", role: .cancel) {}
         } message: { program in
             Text(settings?.activeProgram(in: programs)?.id == program.id

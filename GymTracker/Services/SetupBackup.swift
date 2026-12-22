@@ -35,8 +35,8 @@ enum SetupBackup {
     }
 
     static func plan(_ snapshot: SetupSnapshot, context: ModelContext) -> SetupRestorePlan {
-        let exercises = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-        let programs = (try? context.fetch(FetchDescriptor<Program>())) ?? []
+        let exercises = context.all(Exercise.self)
+        let programs = context.all(Program.self)
         return SetupRestorePlan.make(snapshot,
                                      existing: exercises.map { ExistingExercise(name: $0.name, librarySpecName: $0.librarySpecName) },
                                      existingPrograms: Set(programs.map(\.name)))
@@ -46,7 +46,7 @@ enum SetupBackup {
     /// stay with their exercise, whose settings change around them.
     static func restore(_ snapshot: SetupSnapshot, context: ModelContext) {
         let plan = plan(snapshot, context: context)
-        var exercises = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        var exercises = context.all(Exercise.self)
         let metric = snapshot.settings.usesMetric
 
         // Renames first, so that no restored name is held by another row when it is written.
@@ -56,7 +56,7 @@ enum SetupBackup {
         // Exercises the file does not name (made on this phone, or added to the library since)
         // follow the restored units and rep style as if the lifter had picked them; the file's
         // own exercises are then written with exactly the values it holds.
-        if let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first {
+        if let settings = context.settings {
             if settings.usesMetric != metric {
                 Seeder.applyUnits(metric: metric, context: context)
             }
@@ -90,7 +90,7 @@ enum SetupBackup {
         }
 
         let idsByName = Dictionary(exercises.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
-        var programs = (try? context.fetch(FetchDescriptor<Program>())) ?? []
+        var programs = context.all(Program.self)
         for setup in snapshot.programs {
             let program: Program
             if let existing = programs.first(where: { $0.name == setup.name }) {
@@ -121,7 +121,7 @@ enum SetupBackup {
             }
         }
 
-        if let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first {
+        if let settings = context.settings {
             let s = snapshot.settings
             settings.usesMetric = s.usesMetric
             settings.repStyleRaw = RepStyle(rawValue: s.repStyle)?.rawValue ?? settings.repStyleRaw

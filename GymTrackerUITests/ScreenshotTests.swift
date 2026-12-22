@@ -8,10 +8,14 @@ final class ScreenshotTests: XCTestCase {
     private var app: XCUIApplication!
 
     @MainActor
-    private func launch() {
+    private func launch(largeText: Bool = false) {
         continueAfterFailure = true
         app = XCUIApplication()
         app.launchArguments = ["--ui-testing"]
+        if largeText {
+            // The third of the five accessibility sizes: where fixed widths and three-column rows break.
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        }
         app.launch()
     }
 
@@ -104,6 +108,38 @@ final class ScreenshotTests: XCTestCase {
         if tapIfPresent(measurements) {
             shotScrolling("07-measurements")
         }
+    }
+
+    /// The screens with typed numbers and side-by-side values, at a large accessibility text size.
+    @MainActor
+    func testLargeText() {
+        launch(largeText: true)
+        shotScrolling("09-large-today", pages: 6)
+
+        launch(largeText: true)
+        let start = app.buttons["Start workout"].firstMatch
+        for _ in 0..<10 where !start.exists { app.swipeUp() }
+        if tapIfPresent(start) {
+            _ = app.textFields.firstMatch.waitForExistence(timeout: 5)
+            shotScrolling("10-large-workout", pages: 3)
+        }
+
+        launch(largeText: true)
+        tab("Progress")
+        shotScrolling("11-large-progress", pages: 5)
+
+        launch(largeText: true)
+        tab("Nutrition")
+        shotScrolling("12-large-nutrition", pages: 6)
+        let measurements = app.buttons.matching(NSPredicate(format: "label CONTAINS 'measurements'")).firstMatch
+        for _ in 0..<6 where !measurements.exists { app.swipeUp() }
+        if tapIfPresent(measurements) {
+            shotScrolling("13-large-measurements", pages: 3)
+        }
+
+        launch(largeText: true)
+        tab("Settings")
+        shotScrolling("14-large-settings", pages: 8)
     }
 
     @MainActor

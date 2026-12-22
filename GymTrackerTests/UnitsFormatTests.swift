@@ -38,4 +38,16 @@ final class UnitsFormatTests: XCTestCase {
         XCTAssertEqual(Units.length(34.61 * Units.cmPerInch, metric: false), "34.6 in")
         XCTAssertEqual(Units.signedLength(-1.18 * Units.cmPerInch, metric: false), "−1.2 in")
     }
+
+    func testCountsTakeThePluralFromOne() {
+        XCTAssertEqual(Units.count(1, "week"), "1 week")
+        XCTAssertEqual(Units.count(0, "week"), "0 weeks")
+        XCTAssertEqual(Units.count(3, "working set"), "3 working sets")
+        XCTAssertEqual(Units.count(2, "person", "people"), "2 people")
+    }
+
+    func testLiftChangesCanTakeOneDecimalOfPercent() {
+        XCTAssertEqual(Units.percent(2.634, maxFraction: 1), "+2.6%")
+        XCTAssertEqual(Units.percent(-0.355), "−0.36%")
+    }
 }

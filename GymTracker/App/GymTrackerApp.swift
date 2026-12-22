@@ -32,11 +32,11 @@ struct GymTrackerApp: App {
 
     /// Onboarding done, pounds, no Health, eight weeks of demo data.
     private static func loadUITestFixture(context: ModelContext) {
-        guard let settings = try? context.fetch(FetchDescriptor<UserSettings>()).first else { return }
+        guard let settings = context.settings else { return }
         settings.hasCompletedOnboarding = true
         settings.usesMetric = false
         settings.remindersEnabled = false
-        let exercises = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        let exercises = context.all(Exercise.self)
         DemoData.load(context: context, exercises: exercises, settings: settings)
         context.saveOrLog()
     }

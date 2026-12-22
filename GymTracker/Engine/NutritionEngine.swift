@@ -119,6 +119,18 @@ nonisolated enum NutritionEngine {
         series.filter { $0.date <= date }.max { $0.date < $1.date }
     }
 
+    /// The value to measure a change from, `days` before the latest point. A series that starts
+    /// a few days short of that still counts, from its first point: a lift begun 83 days ago has
+    /// 12 weeks of history for any lifter's purposes.
+    static func baseline(in series: [DatedValue], daysBeforeLatest days: Int, graceDays: Int = 7) -> DatedValue? {
+        guard let latest = series.last,
+              let target = Calendar.current.date(byAdding: .day, value: -days, to: latest.date),
+              let grace = Calendar.current.date(byAdding: .day, value: graceDays, to: target) else { return nil }
+        let earlier = series.filter { $0.date < latest.date }   // never measured against itself
+        if let point = value(in: earlier, atOrBefore: target) { return point }
+        return earlier.first.flatMap { $0.date <= grace ? $0 : nil }
+    }
+
     /// A trend whose latest weigh-in is older than this is stale: it says nothing about the
     /// current week, so no rate (and no weekly adjustment) comes from it.
     static let maxTrendAgeDays = 7

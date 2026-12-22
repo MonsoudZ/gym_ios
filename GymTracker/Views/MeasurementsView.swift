@@ -40,7 +40,7 @@ struct MeasurementsView: View {
                         }
                         Spacer()
                         TextField("—", value: Binding(get: { values[site] }, set: { values[site] = $0 }),
-                                  format: .number.precision(.fractionLength(0...2)))
+                                  format: .number.precision(.fractionLength(0...1)))
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .font(.body.monospacedDigit())
@@ -160,10 +160,10 @@ struct MeasurementsView: View {
         pendingDay = nil
     }
 
-    /// A cleared field and one never filled read the same, and values compare at the two decimals
-    /// the field shows: a reading loaded in inches (33.0708…) comes back from the field as 33.07.
+    /// A cleared field and one never filled read the same, and values compare at the one decimal
+    /// the field shows: a reading loaded in inches (33.0708…) comes back from the field as 33.1.
     private func normalized(_ values: [MeasurementSite: Double]) -> [MeasurementSite: Double] {
-        values.filter { $0.value > 0 }.mapValues { ($0 * 100).rounded() }
+        values.filter { $0.value > 0 }.mapValues { ($0 * 10).rounded() }
     }
 
     private func entriesOn(_ date: Date) -> [MeasurementEntry] {
@@ -200,8 +200,8 @@ struct MeasurementsView: View {
                 let cm = metric ? typed : typed * Units.cmPerInch
                 if let current {
                     // Left as stored when the field still shows it, so an inch reading the field
-                    // rounded to two decimals is not written back a hair off.
-                    let unchanged = loadedValues[site].map { ($0 * 100).rounded() == (typed * 100).rounded() } ?? false
+                    // rounded to one decimal is not written back a hair off.
+                    let unchanged = loadedValues[site].map { ($0 * 10).rounded() == (typed * 10).rounded() } ?? false
                     if !unchanged { current.cm = cm }
                 } else {
                     context.insert(MeasurementEntry(date: day, site: site, cm: cm))
@@ -215,7 +215,7 @@ struct MeasurementsView: View {
         context.saveOrLog()
         loadedValues = values
         var parts: [String] = []
-        if saved > 0 { parts.append("Saved \(saved) measurement\(saved == 1 ? "" : "s")") }
+        if saved > 0 { parts.append("Saved \(Units.count(saved, "measurement"))") }
         if removed > 0 { parts.append("\(saved > 0 ? "removed" : "Removed") \(removed)") }
         savedNote = parts.isEmpty ? "Nothing to save for this day." : parts.joined(separator: ", ") + "."
     }
@@ -241,7 +241,7 @@ struct MeasurementChangeRow: View {
                 Text(Units.length(change.latest.value, metric: metric)).monospacedDigit()
                 if let delta = change.change, let from = change.from, abs(delta) >= 0.05 {
                     let weeks = Int((change.latest.date.timeIntervalSince(from) / (7 * 86_400)).rounded())
-                    Text("\(Units.signedLength(delta, metric: metric)) over \(weeks) week\(weeks == 1 ? "" : "s")")
+                    Text("\(Units.signedLength(delta, metric: metric)) over \(Units.count(weeks, "week"))")
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
