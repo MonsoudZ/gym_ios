@@ -40,6 +40,8 @@ nonisolated struct SetupSnapshot: Codable, Equatable, Sendable {
         var name: String
         /// Exercise names, in order.
         var exercises: [String]
+        /// Names of exercises supersetted with the next one. Absent from older files.
+        var supersetWithNext: [String]? = nil
     }
 
     /// The choices the lifter made in Settings and onboarding, and the nutrition engine's running

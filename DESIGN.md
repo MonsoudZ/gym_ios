@@ -227,6 +227,47 @@ compound, 12–20 isolation) and a plate-step increment. Entries added to the li
 later version are inserted on launch; an exercise the lifter already has under the same
 name is left alone, edits and all. Custom exercises can still be created from the picker.
 
+### 2.7 Supersets
+
+Two or more exercises done back to back, one set of each, with the rest after the round.
+Pairing exercises for different muscles (a curl and a triceps extension, a lateral and a
+rear-delt raise) cuts session time sharply with similar strength and size gains in the studies
+reviewed by Iversen 2021 (a narrative review). Rounds feel harder and raise more lactate than
+the same sets done straight (Weakley 2017), and pairing two lifts for the same muscle, or two
+heavy compounds, tires one into the other, so the built-ins only pair isolation lifts for
+different muscles.
+
+- Kept as links: a day or session holds the ids of exercises joined to the one after them
+  (`Superset`), so the order alone says who pairs with whom. Headers read A1, A2, B1…
+- A program day's supersets are set by swiping right on an exercise in the day editor; a
+  workout started from the day starts with them, and the ⋯ menu changes them for today only.
+- Ticking a set of any but the round's last exercise starts no rest (one still running from
+  before is dismissed). The last one's tick starts the longest rest of the round's exercises.
+- A lift skipped outright, moved or deleted leaves its superset rather than pairing its
+  neighbours; a swapped-in lift takes the old one's place in it.
+
+### 2.8 Cardio
+
+Logged on its own, not as part of a lifting session: kind (run, walk, cycle, row, swim,
+elliptical, stair climber, intervals, other), start, minutes, distance where it means
+something, effort, and optionally average heart rate and notes.
+
+- **Effort by the talk test** (easy: full sentences; moderate: a few words; hard: none).
+  Heart-rate zones need a tested maximum the app doesn't have; the talk test tracks the
+  ventilatory threshold well enough for this (Reed & Pipe 2014).
+- **The week against the guideline.** The last seven days in moderate-equivalent minutes,
+  a hard minute counting as two, against 150 (WHO 2020, Bull et al.: 150–300 moderate or 75–150 vigorous).
+- **Interference** is mentioned, not policed: over 90 hard minutes in a week the card says
+  that a lot of hard cardio, running most, starts to cost leg strength and size (Wilson 2012
+  meta-analysis: the effect grows with frequency and duration). Easy cardio does not.
+- **Calories are not added to the target.** The measured expenditure (§3.2) already holds
+  the cardio a lifter usually does; adding a session's calories would count it twice, and
+  wrist devices' calorie estimates were off by 27% or more in every one tested (Shcherbina
+  2017). A lasting change in
+  cardio shows up in the measurement within two or three weeks.
+- Saved to Health as a workout of its kind, from its start for its minutes, when "Save
+  workouts" is on; exported as `cardio.csv`.
+
 ---
 
 ## 3. Nutrition
@@ -378,6 +419,11 @@ heuristic, not a measured threshold, so the app states the two changes and draws
   bottom: time left, +30 s, skip. A haptic marks the end of the rest. Warm-ups start no timer.
   A local notification fires at zero when the phone is locked (asked for on the first rest).
 - "Add set" under each exercise, "Add exercise" at the end, swipe right to mark a warm-up.
+- Once a working set is logged, "Same as last set" under the exercise copies its weight, reps
+  and RPE into the next open set, ticks it done and starts the rest: a repeat is one tap.
+  Before any set is logged the same spot offers "Warm-up sets".
+- Supersets (§2.7) carry an A1/A2 label over the exercise name, and a line under the round's
+  first lift says how to run it.
 - Tapping an exercise's name (or **How to do it** in its ⋯ menu) opens its guide as a sheet:
   the animated movement diagram, cues, muscle map and a History tab. The rest countdown keeps
   running underneath and nothing typed is lost; the sheet is a window onto the exercise, not
@@ -510,11 +556,12 @@ heuristic, not a measured threshold, so the app states the two changes and draws
 
 ```
 Exercise          id, name, muscles [(muscle, weight)], repRange, increment, setCount, rpeCap, restSeconds, goal (weight, reps)
-WorkoutSession    id, date, programDayId (+ day name for display), readiness (sleepHours, soreness[muscle], heart reading + baseline)
+WorkoutSession    id, date, programDayId (+ day name for display), readiness (sleepHours, soreness[muscle], heart reading + baseline), supersetLinks
 ReadinessEntry    date (one per day), sleepHours, soreness[muscle], hrvMs, restingHeartRate, each metric's baseline mean/SD/days   — today's check-in, copied onto the session
 SetEntry          id, sessionId, exerciseId, order, weight, reps, rpe, isWarmup
 BodyweightEntry   date, kg
 MeasurementEntry  date, site, cm   — at most one per site per day
+CardioEntry       id, date, kind, minutes, distanceKm, effort, averageHeartRate, notes, healthWorkoutId
 IntakeEntry       id, date, name, kcal, protein, carbs, fat, fibre
 Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg, weeklySessionTarget, autoBackupEnabled
 AdjustmentEntry   date, kcal, trendRate, goalRate, cumulativeAfter, note, targetAfter, previousHeldTarget — each applied weekly check
@@ -630,6 +677,11 @@ DOIs resolve at `https://doi.org/<DOI>`.
 - Schoenfeld BJ, Grgic J, Krieger J. (2019). How many times per week should a muscle be trained to maximize muscle hypertrophy? A systematic review and meta-analysis of studies examining the effects of resistance training frequency. *J Sports Sci* 37(11):1286–1295. doi:10.1080/02640414.2018.1555906
 - Schoenfeld BJ, Pope ZK, Benik FM, Hester GM, Sellers J, Nooner JL, et al. (2016). Longer interset rest periods enhance muscle strength and hypertrophy in resistance-trained men. *J Strength Cond Res* 30(7):1805–1812. doi:10.1519/JSC.0000000000001272
 - Shcherbina A, Mattsson CM, Waggott D, Salisbury H, Christle JW, Hastie T, Wheeler MT, Ashley EA. (2017). Accuracy in wrist-worn, sensor-based measurements of heart rate and energy expenditure in a diverse cohort. *J Pers Med* 7(2):3. doi:10.3390/jpm7020003
+- Bull FC, Al-Ansari SS, Biddle S, Borodulin K, Buman MP, Cardon G, et al. (2020). World Health Organization 2020 guidelines on physical activity and sedentary behaviour. *Br J Sports Med*, 54(24), 1451–1462.
+- Iversen VM, Norum M, Schoenfeld BJ, Fimland MS. (2021). No time to lift? Designing time-efficient training programs for strength and hypertrophy: a narrative review. *Sports Med*, 51(10), 2079–2095.
+- Reed JL, Pipe AL. (2014). The talk test: a useful tool for prescribing and monitoring exercise intensity. *Curr Opin Cardiol*, 29(5), 475–480.
+- Weakley JJS, Till K, Read DB, Roe GAB, Darrall-Jones J, Phibbs PJ, Jones B. (2017). The effects of traditional, superset, and tri-set resistance training structures on perceived intensity and physiological responses. *Eur J Appl Physiol*, 117(9), 1877–1889.
+- Wilson JM, Marin PJ, Rhea MR, Wilson SMC, Loenneke JP, Anderson JC. (2012). Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. *J Strength Cond Res*, 26(8), 2293–2307.
 - Vesterinen V, Nummela A, Heikura I, Laine T, Hynynen E, Botella J, Häkkinen K. (2016). Individual endurance training prescription with heart rate variability. *Med Sci Sports Exerc* 48(7):1347–1354. doi:10.1249/MSS.0000000000000910
 - Turicchi J, O'Driscoll R, Horgan G, Duarte C, Palmeira AL, Larsen SC, Heitmann BL, Stubbs RJ. (2020). Weekly, seasonal and holiday body weight fluctuation patterns among individuals engaged in a European multi-centre behavioural weight loss maintenance intervention. *PLOS ONE* 15(4):e0232152. doi:10.1371/journal.pone.0232152
 - Zourdos MC, Klemp A, Dolan C, Quiles JM, Schau KA, Jo E, et al. (2016). Novel resistance training-specific rating of perceived exertion scale measuring repetitions in reserve. *J Strength Cond Res* 30(1):267–275. doi:10.1519/JSC.0000000000001049

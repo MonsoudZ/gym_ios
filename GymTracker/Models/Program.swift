@@ -45,6 +45,7 @@ final class Program {
         for (index, day) in builtIn.days.enumerated() {
             let ids = day.exerciseNames.compactMap { idsByLibraryName[$0] ?? idsByName[$0] }
             let model = ProgramDay(name: day.name, order: index, exerciseIDs: ids)
+            model.supersetLinks = day.supersetWithNext.compactMap { idsByLibraryName[$0] ?? idsByName[$0] }
             model.program = program
             program.days.append(model)
         }
@@ -62,6 +63,9 @@ final class ProgramDay {
     /// Exercise names from installs that predate `exerciseIDs`. `Seeder.migrate` turns these
     /// into ids on launch; nothing else reads them.
     @Attribute(originalName: "exerciseNames") var legacyExerciseNames: [String] = []
+    /// Exercises done as a superset with the one after them (DESIGN.md §2.7), by `Exercise.id`.
+    /// A workout started from the day starts with these.
+    var supersetLinks: [UUID] = []
     var program: Program?
 
     init(name: String, order: Int, exerciseIDs: [UUID] = []) {
@@ -69,6 +73,18 @@ final class ProgramDay {
         self.name = name
         self.order = order
         self.exerciseIDs = exerciseIDs
+    }
+
+    /// "A1", "A2"… for the day's exercises that are in a superset.
+    var supersetLabels: [UUID: String] {
+        Superset.labels(order: exerciseIDs, links: Set(supersetLinks))
+    }
+
+    /// Takes the exercises at `offsets` out of their supersets, before they move or go.
+    func unlinkSupersets(at offsets: IndexSet) {
+        for index in offsets where exerciseIDs.indices.contains(index) {
+            supersetLinks = Superset.removing(exerciseIDs[index], order: exerciseIDs, links: supersetLinks)
+        }
     }
 
     /// The day's exercises in order, skipping any id that no longer resolves.

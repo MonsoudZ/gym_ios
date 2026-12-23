@@ -230,6 +230,10 @@ struct TodayView: View {
                         ExerciseProgressView(exercise: item.exercise)
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
+                            if let label = today.day.supersetLabels[item.exercise.id] {
+                                Label("Superset \(label)", systemImage: "link")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                            }
                             AdaptiveStack {
                                 Text(item.exercise.name).font(.body.weight(.medium))
                             } trailing: {
@@ -312,6 +316,7 @@ struct TodayView: View {
     private func startWorkout(_ today: Today) {
         let session = WorkoutSession(templateDayName: today.day.name, readiness: todayEntry)
         session.programDayID = today.day.id
+        session.supersetLinks = today.day.supersetLinks
         context.insert(session)
         for (order, item) in today.plan.enumerated() {
             for number in 0..<item.prescription.setCount {

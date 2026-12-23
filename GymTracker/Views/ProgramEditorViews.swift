@@ -193,15 +193,45 @@ struct DayEditorView: View {
                 TextField("Day name", text: $day.name)
             }
             Section {
-                ForEach(day.exerciseIDs, id: \.self) { exerciseID in
-                    if let exercise = exercises.first(where: { $0.id == exerciseID }) {
-                        NavigationLink(value: exercise) { ExerciseSummaryRow(exercise: exercise, metric: metric) }
-                    } else {
-                        Text("Missing exercise").foregroundStyle(.secondary)
+                let labels = day.supersetLabels
+                ForEach(Array(day.exerciseIDs.enumerated()), id: \.element) { index, exerciseID in
+                    Group {
+                        if let exercise = exercises.first(where: { $0.id == exerciseID }) {
+                            NavigationLink(value: exercise) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if let label = labels[exerciseID] {
+                                        Label("Superset \(label)", systemImage: "link")
+                                            .font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
+                                    }
+                                    ExerciseSummaryRow(exercise: exercise, metric: metric)
+                                }
+                            }
+                        } else {
+                            Text("Missing exercise").foregroundStyle(.secondary)
+                        }
+                    }
+                    .swipeActions(edge: .leading) {
+                        if index + 1 < day.exerciseIDs.count {
+                            let linked = day.supersetLinks.contains(exerciseID)
+                            Button(linked ? "Unlink" : "Superset", systemImage: linked ? "xmark.circle" : "link") {
+                                day.supersetLinks = Superset.toggledLink(exerciseID, in: day.supersetLinks)
+                                context.saveOrLog()
+                            }
+                            .tint(.accentColor)
+                        }
                     }
                 }
-                .onDelete { offsets in day.exerciseIDs.remove(atOffsets: offsets); context.saveOrLog() }
-                .onMove { source, destination in day.exerciseIDs.move(fromOffsets: source, toOffset: destination); context.saveOrLog() }
+                .onDelete { offsets in
+                    day.unlinkSupersets(at: offsets)
+                    day.exerciseIDs.remove(atOffsets: offsets)
+                    context.saveOrLog()
+                }
+                .onMove { source, destination in
+                    // A moved lift leaves its superset, rather than pairing with its new neighbour.
+                    day.unlinkSupersets(at: source)
+                    day.exerciseIDs.move(fromOffsets: source, toOffset: destination)
+                    context.saveOrLog()
+                }
                 NavigationLink {
                     ExercisePickerView(day: day)
                 } label: {
@@ -210,7 +240,7 @@ struct DayEditorView: View {
             } header: {
                 Text("Exercises")
             } footer: {
-                Text("Tap an exercise to change its sets, rep range, or plate step. Those settings follow the exercise everywhere it appears.")
+                Text("Tap an exercise to change its sets, rep range, or plate step. Those settings follow the exercise everywhere it appears. Swipe right to superset it with the next one: one set of each, then the rest.")
             }
         }
         .navigationTitle(day.name)

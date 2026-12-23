@@ -14,6 +14,8 @@ nonisolated struct ExerciseSpec: Hashable, Sendable {
 nonisolated struct BuiltInDay: Hashable, Sendable {
     var name: String
     var exerciseNames: [String]
+    /// Exercises done as a superset with the one after them (DESIGN.md §2.7).
+    var supersetWithNext: [String] = []
 
     var specs: [ExerciseSpec] { exerciseNames.compactMap(ExerciseLibrary.spec) }
 }
@@ -306,12 +308,15 @@ nonisolated enum BuiltInPrograms {
         name: "Torso / Limbs · 4 days",
         summary: "Four days a week (Monday, Tuesday, Thursday, Friday) alternating torso (chest, back and shoulders) with limbs (legs plus arms). "
             + "Arms are trained on leg days, so the torso days are not cut short by curls and pushdowns, and every delt head gets direct work. "
+            + "The curl and triceps lift on each limbs day are a superset, which saves about ten minutes. "
             + "Most muscles land at 10–17 weekly sets, rear delts just under; a good pick if you want more arm and shoulder work than a standard upper/lower split.",
         days: [
             BuiltInDay(name: "Torso A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Cable Fly", "Lateral Raise", "Face Pull"]),
-            BuiltInDay(name: "Limbs A", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Curl", "Standing Calf Raise", "EZ-Bar Curl", "Skull Crusher", "Hanging Leg Raise"]),
+            BuiltInDay(name: "Limbs A", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Curl", "Standing Calf Raise", "EZ-Bar Curl", "Skull Crusher", "Hanging Leg Raise"],
+                       supersetWithNext: ["EZ-Bar Curl"]),
             BuiltInDay(name: "Torso B", exerciseNames: ["Incline Dumbbell Press", "Pull-Up", "Seated Cable Row", "Machine Chest Press", "Dumbbell Shoulder Press", "Cable Lateral Raise", "Reverse Pec Deck"]),
-            BuiltInDay(name: "Limbs B", exerciseNames: ["Leg Press", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Incline Dumbbell Curl", "Overhead Triceps Extension"]),
+            BuiltInDay(name: "Limbs B", exerciseNames: ["Leg Press", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Incline Dumbbell Curl", "Overhead Triceps Extension"],
+                       supersetWithNext: ["Incline Dumbbell Curl"]),
         ])
 
     // MARK: 5 days a week
@@ -332,14 +337,15 @@ nonisolated enum BuiltInPrograms {
     static let upperLowerArmsShoulders = BuiltInProgram(
         name: "Upper / Lower + Arms & Shoulders · 5 days",
         summary: "Four upper/lower days (Monday, Tuesday, Thursday, Friday) plus a fifth day for arms and shoulders (Saturday). "
-            + "The upper days stay at six exercises because the extra day carries most of the delt and arm isolation. "
+            + "The upper days stay at six exercises because the extra day carries most of the delt and arm isolation; on that day the lateral and rear-delt raises and each curl and triceps pair are supersets, so seven exercises take about 45 minutes. "
             + "Every major muscle lands at 10–18 weekly sets, with arms and delts on the high side: for lifters whose arms or shoulders lag.",
         days: [
             BuiltInDay(name: "Upper A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Cable Fly", "Face Pull"]),
             BuiltInDay(name: "Lower A", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Hanging Leg Raise"]),
             BuiltInDay(name: "Upper B", exerciseNames: ["Incline Dumbbell Press", "Pull-Up", "Chest-Supported Row", "Machine Chest Press", "Lateral Raise", "Reverse Pec Deck"]),
             BuiltInDay(name: "Lower B", exerciseNames: ["Hack Squat", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Cable Crunch"]),
-            BuiltInDay(name: "Arms & Shoulders", exerciseNames: ["Dumbbell Shoulder Press", "Cable Lateral Raise", "Rear Delt Fly", "EZ-Bar Curl", "Skull Crusher", "Incline Dumbbell Curl", "Rope Pushdown"]),
+            BuiltInDay(name: "Arms & Shoulders", exerciseNames: ["Dumbbell Shoulder Press", "Cable Lateral Raise", "Rear Delt Fly", "EZ-Bar Curl", "Skull Crusher", "Incline Dumbbell Curl", "Rope Pushdown"],
+                       supersetWithNext: ["Cable Lateral Raise", "EZ-Bar Curl", "Incline Dumbbell Curl"]),
         ])
 
     /// The three shipped before programs had summaries. An install from then was offered these

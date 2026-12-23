@@ -123,6 +123,20 @@ final class ProgramTests: XCTestCase {
         XCTAssertEqual(program.orderedDays[0].exerciseIDs.count, BuiltInPrograms.upperLower.days[0].exerciseNames.count)
         XCTAssertEqual(program.summary, BuiltInPrograms.upperLower.summary)
     }
+
+    func testABuiltInsSupersetsComeThroughOnItsDays() throws {
+        let exercises = ExerciseLibrary.all.map { Exercise(spec: $0) }
+        let builtIn = try XCTUnwrap(BuiltInPrograms.all.first { $0.days.contains { !$0.supersetWithNext.isEmpty } })
+        let program = Program.make(from: builtIn, exercises: exercises)
+        for (builtInDay, day) in zip(builtIn.days, program.orderedDays) {
+            let names = Dictionary(exercises.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            XCTAssertEqual(day.supersetLinks.compactMap { names[$0] }, builtInDay.supersetWithNext)
+            for name in builtInDay.supersetWithNext {
+                let id = try XCTUnwrap(exercises.first { $0.name == name }?.id)
+                XCTAssertEqual(day.supersetLabels[id]?.hasSuffix("1"), true, "\(name) leads its superset")
+            }
+        }
+    }
 }
 
 /// The built-in programs (DESIGN.md §2.6): well formed, one for every day count from 2 to 5, and
@@ -167,6 +181,11 @@ final class BuiltInProgramTests: XCTestCase {
                 XCTAssertEqual(Set(day.exerciseNames).count, day.exerciseNames.count, "\(program.name) / \(day.name) repeats a lift")
                 for name in day.exerciseNames {
                     XCTAssertNotNil(ExerciseLibrary.spec(name), "\(program.name) / \(day.name) names unknown exercise \(name)")
+                }
+                for name in day.supersetWithNext {
+                    let index = day.exerciseNames.firstIndex(of: name)
+                    XCTAssertNotNil(index, "\(program.name) / \(day.name) supersets \(name), which isn't on the day")
+                    XCTAssertLess(index ?? .max, day.exerciseNames.count - 1, "\(program.name) / \(day.name): \(name) has nothing after it")
                 }
             }
         }
