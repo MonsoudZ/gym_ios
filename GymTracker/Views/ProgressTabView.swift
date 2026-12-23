@@ -13,6 +13,7 @@ struct ProgressTabView: View {
     @Query private var intake: [IntakeEntry]
     @Query(sort: \MeasurementEntry.date) private var measurements: [MeasurementEntry]
     @Environment(\.switchTab) private var switchTab
+    @State private var cardioSheet: CardioSheet?
 
     init() {
         let cutoff = Calendar.current.date(byAdding: .day, value: -NutritionService.intakeLookbackDays, to: .now) ?? .distantPast
@@ -63,6 +64,7 @@ struct ProgressTabView: View {
                     } footer: {
                         Text("Tap to correct a set or delete the workout.")
                     }
+                    CardioSection(metric: metric, sheet: $cardioSheet)
                     Section {
                         VolumeChart(volume: PlanService.averageWeeklyVolume(completedSessions: completed))
                         NavigationLink("Week by week, per muscle") { MuscleVolumeHistoryView() }
@@ -82,10 +84,12 @@ struct ProgressTabView: View {
                                description: "Finish a workout and it will show here, with your lifts and weekly volume.") {
                         Button("Start workout") { switchTab(.today) }
                     }
+                    CardioSection(metric: metric, sheet: $cardioSheet)
                 }
             }
             .navigationTitle("Progress")
             .navigationDestination(for: Exercise.self) { ExerciseProgressView(exercise: $0) }
+            .sheet(item: $cardioSheet) { CardioLogSheet(entry: $0.entry) }
         }
     }
 }

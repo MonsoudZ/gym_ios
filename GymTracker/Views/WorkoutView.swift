@@ -22,6 +22,8 @@ struct WorkoutView: View {
     @State private var missedLifts: [Exercise] = []
     /// The summary of a finished workout, shown after any missed-lift reasons.
     @State private var showingSummary = false
+    /// Bumped by "Same as last set", for its haptic.
+    @State private var repeatedSets = 0
 
     private var metric: Bool { settingsList.first?.usesMetric ?? false }
 
@@ -51,7 +53,17 @@ struct WorkoutView: View {
                         context.saveOrLog()
                     }
                     AdaptiveStack {
-                        if !exerciseSets.contains(where: \.isWarmup),
+                        if exerciseSets.contains(where: { !$0.isWarmup && $0.reps > 0 }) {
+                            // Once a set is in, repeating it is the usual next step.
+                            Button("Same as last set", systemImage: "arrow.uturn.down") {
+                                if session.repeatLastSet(for: exercise, in: context) != nil {
+                                    context.saveOrLog()
+                                    repeatedSets += 1
+                                    startRest(after: exercise)
+                                }
+                            }
+                            .accessibilityHint("Logs another set at the same weight, reps and RPE")
+                        } else if !exerciseSets.contains(where: \.isWarmup),
                            let working = exerciseSets.first(where: { !$0.isWarmup }),
                            !WarmupRule.ramp(workingWeight: working.weight, increment: exercise.increment, metric: metric).isEmpty {
                             Button("Warm-up sets", systemImage: "flame") {
@@ -74,7 +86,8 @@ struct WorkoutView: View {
                 } footer: {
                     // The swipe hint once, under the first lift, not repeated under every one.
                     let isFirst = exercise.persistentModelID == session.orderedExercises.first?.persistentModelID
-                    let lines = [exercise.notes, isFirst ? "Swipe a set right to mark it a warm-up; warm-ups don't count as volume." : nil]
+                    let lines = [exercise.notes, supersetNote(exercise),
+                                 isFirst ? "Swipe a set right to mark it a warm-up; warm-ups don't count as volume." : nil]
                         .compactMap { $0 }
                     if !lines.isEmpty { Text(lines.joined(separator: "\n")) }
                 }
@@ -137,6 +150,7 @@ struct WorkoutView: View {
             }
         }
         .sensoryFeedback(.success, trigger: restsFinished)
+        .sensoryFeedback(.success, trigger: repeatedSets)
         .animation(.snappy, value: timer.rest)
         .sheet(isPresented: $showAddExercise) {
             SessionExercisePicker(session: session, replacing: nil, metric: metric)
@@ -195,6 +209,11 @@ struct WorkoutView: View {
             // timer is shared and not owned by this screen.
             Button { showingGuide = exercise } label: {
                 VStack(alignment: .leading, spacing: 2) {
+                    if let label = session.supersetLabels[exercise.id] {
+                        Label("Superset \(label)", systemImage: "link")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
+                    }
                     HStack(spacing: 5) {
                         // Color.primary, not .primary: a section header's grey would win over the hierarchical style.
                         Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
@@ -228,6 +247,7 @@ struct WorkoutView: View {
         Menu {
             Button("How to do it", systemImage: "info.circle") { showingGuide = exercise }
             Button("Swap exercise", systemImage: "arrow.left.arrow.right") { swapping = exercise }
+            supersetMenu(exercise)
             Button(hasLoggedSets ? "Skip remaining sets" : "Skip exercise", systemImage: "forward.end", role: .destructive) {
                 session.skip(exercise, in: context)
                 context.saveOrLog()
@@ -237,6 +257,33 @@ struct WorkoutView: View {
         }
         .textCase(nil)
         .accessibilityLabel("\(exercise.name) options")
+    }
+
+    /// Joins a lift to the next one for today, or takes it out of its superset.
+    @ViewBuilder private func supersetMenu(_ exercise: Exercise) -> some View {
+        let order = session.orderedExercises
+        let group = session.supersetGroup(of: exercise)
+        if group.count > 1 {
+            Button("Remove from superset", systemImage: "xmark.circle") {
+                session.removeFromSuperset(exercise)
+                context.saveOrLog()
+            }
+        }
+        if let index = order.firstIndex(where: { $0.persistentModelID == exercise.persistentModelID }),
+           index + 1 < order.count, !session.supersetLinks.contains(exercise.id) {
+            Button("Superset with \(order[index + 1].name)", systemImage: "link") {
+                session.toggleSupersetWithNext(exercise)
+                context.saveOrLog()
+            }
+        }
+    }
+
+    /// Under the first lift of a superset: how to run it.
+    private func supersetNote(_ exercise: Exercise) -> String? {
+        let group = session.supersetGroup(of: exercise)
+        guard group.count > 1, group.first?.persistentModelID == exercise.persistentModelID else { return nil }
+        let rest = Superset.restSeconds(group.map { RestRule.clamp($0.restSeconds) })
+        return "Superset: one set of each of \(group.map(\.name).formatted(.list(type: .and))), then rest \(RestRule.label(rest)). Ticking a set before the last one goes straight on."
     }
 
     /// Last session's sets, in the app's one set format, over the column names.
@@ -287,8 +334,18 @@ struct WorkoutView: View {
         }
     }
 
+    /// The rest after a set. In a superset only the round's last lift rests, for the longest of
+    /// the round's rests; the others go straight on to the next lift.
     private func startRest(after exercise: Exercise) {
-        timer.start(seconds: RestRule.clamp(exercise.restSeconds), exerciseName: exercise.name, dayName: session.templateDayName)
+        let group = session.supersetGroup(of: exercise)
+        guard group.last?.persistentModelID == exercise.persistentModelID else {
+            // On to the next lift of the round: a rest still running from before is over.
+            if timer.rest != nil { timer.skip() }
+            return
+        }
+        let seconds = Superset.restSeconds(group.map { RestRule.clamp($0.restSeconds) })
+        timer.start(seconds: seconds, exerciseName: group.count > 1 ? group.map(\.name).joined(separator: " + ") : exercise.name,
+                    dayName: session.templateDayName)
     }
 
     /// Finishes at once when every set has reps; otherwise asks, since finishing drops the rest.

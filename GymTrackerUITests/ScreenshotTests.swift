@@ -98,6 +98,16 @@ final class ScreenshotTests: XCTestCase {
 
         launch()
         tab("Progress")
+        let logCardio = app.buttons["logCardio"]
+        for _ in 0..<5 where !logCardio.isHittable { app.swipeUp() }
+        if tapIfPresent(logCardio) {
+            _ = app.navigationBars["Log cardio"].waitForExistence(timeout: 5)
+            shot("05a-log-cardio")
+            app.buttons["Cancel"].tap()
+        }
+
+        launch()
+        tab("Progress")
         let lift = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Barbell Bench Press'")).firstMatch
         for _ in 0..<6 where !lift.exists { app.swipeUp() }
         if tapIfPresent(lift) {

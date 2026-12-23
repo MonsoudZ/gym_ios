@@ -144,6 +144,17 @@ enum DemoData {
                 context.insert(MeasurementEntry(date: date, site: site, cm: cm.rounded(toPlaces: 1)))
             }
         }
+
+        // Cardio for the last four weeks: an easy incline walk and a moderate run each week, once.
+        if context.all(CardioEntry.self).isEmpty {
+            for week in 0..<4 {
+                let walkDay = cal.date(byAdding: .day, value: -(week * 7 + 1), to: today)!.addingTimeInterval(7 * 3600)
+                let runDay = cal.date(byAdding: .day, value: -(week * 7 + 4), to: today)!.addingTimeInterval(8 * 3600)
+                context.insert(CardioEntry(date: walkDay, kind: .walk, minutes: 40, distanceKm: 3.4, effort: .easy))
+                let km = (5 + Double.random(in: -0.4...0.6, using: &rng)).rounded(toPlaces: 1)
+                context.insert(CardioEntry(date: runDay, kind: .run, minutes: (km * 6.1).rounded(), distanceKm: km, effort: .moderate))
+            }
+        }
         context.saveOrLog()
     }
 

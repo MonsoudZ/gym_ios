@@ -305,6 +305,69 @@ final class PlanServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testSameAsLastSetCopiesTheLastLoggedSetIntoTheNextOne() throws {
+        let context = try makeContext()
+        let bench = Exercise(spec: ExerciseLibrary.spec("Barbell Bench Press")!)
+        context.insert(bench)
+        let session = WorkoutSession(templateDayName: "Upper A")
+        context.insert(session)
+        session.addExercise(bench, weight: 80, in: context)
+        XCTAssertNil(session.repeatLastSet(for: bench, in: context), "nothing logged yet, nothing to repeat")
+
+        let first = session.sets(for: bench)[0]
+        first.weight = 82.5
+        first.reps = 8
+        first.rpe = 8
+        let now = Date(timeIntervalSince1970: 1_766_000_000)
+        let repeated = try XCTUnwrap(session.repeatLastSet(for: bench, in: context, now: now))
+        XCTAssertEqual(repeated.setNumber, 1, "the next set, not a new one")
+        XCTAssertEqual(repeated.weight, 82.5)
+        XCTAssertEqual(repeated.reps, 8)
+        XCTAssertEqual(repeated.rpe, 8)
+        XCTAssertEqual(repeated.completedAt, now, "ticked done")
+
+        // With every planned set logged, it adds one.
+        for set in session.sets(for: bench) where set.reps == 0 { set.reps = 7; set.rpe = 9 }
+        let extra = try XCTUnwrap(session.repeatLastSet(for: bench, in: context))
+        XCTAssertEqual(session.sets(for: bench).count, bench.setCount + 1)
+        XCTAssertEqual(extra.reps, 7)
+        XCTAssertEqual(extra.rpe, 9)
+    }
+
+    @MainActor
+    func testSupersetsSurviveSwapsAndAreLeftBySkippedLifts() throws {
+        let context = try makeContext()
+        let bench = Exercise(spec: ExerciseLibrary.spec("Barbell Bench Press")!)
+        let row = Exercise(spec: ExerciseLibrary.spec("Barbell Row")!)
+        let incline = Exercise(spec: ExerciseLibrary.spec("Incline Dumbbell Press")!)
+        [bench, row, incline].forEach(context.insert)
+        let session = WorkoutSession(templateDayName: "Upper A")
+        context.insert(session)
+        session.addExercise(bench, weight: 80, in: context)
+        session.addExercise(row, weight: 60, in: context)
+        session.addExercise(incline, weight: 30, in: context)
+
+        session.toggleSupersetWithNext(bench)
+        XCTAssertEqual(session.supersetLabels[bench.id], "A1")
+        XCTAssertEqual(session.supersetLabels[row.id], "A2")
+        XCTAssertEqual(session.supersetGroup(of: row).map(\.name), [bench.name, row.name])
+        XCTAssertEqual(session.supersetGroup(of: incline).map(\.name), [incline.name])
+
+        // Swapping the bench out hands its place in the superset to the replacement.
+        let dumbbell = Exercise(spec: ExerciseLibrary.spec("Flat Dumbbell Press")!)
+        context.insert(dumbbell)
+        session.swap(bench, for: dumbbell, weight: 30, in: context)
+        context.saveOrLog()
+        XCTAssertEqual(session.supersetGroup(of: row).map(\.name), [dumbbell.name, row.name])
+
+        // Skipping the row takes the superset apart, rather than pairing the press with the incline.
+        session.skip(row, in: context)
+        context.saveOrLog()
+        XCTAssertEqual(session.supersetGroup(of: dumbbell).map(\.name), [dumbbell.name])
+        XCTAssertTrue(session.supersetLabels.isEmpty)
+    }
+
+    @MainActor
     func testEditingASetChangesTheVerdictAndHistoryRowsNameTheirSession() throws {
         let context = try makeContext()
         let bench = Exercise(spec: ExerciseLibrary.spec("Barbell Bench Press")!)

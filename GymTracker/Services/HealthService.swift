@@ -197,6 +197,33 @@ enum HealthService {
         }
     }
 
+    /// Saves a cardio session as a workout of its kind, from its start for its minutes, so it
+    /// shows in Fitness and counts there. Distance and energy are not written: that would need
+    /// more Health permissions for numbers the watch, if there is one, already recorded.
+    static func saveCardio(_ entry: CardioEntry) async -> UUID? {
+        guard canSaveWorkouts, entry.minutes > 0 else { return nil }
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = switch entry.kind {
+        case .run: .running
+        case .walk: .walking
+        case .cycle: .cycling
+        case .row: .rowing
+        case .swim: .swimming
+        case .elliptical: .elliptical
+        case .stairs: .stairClimbing
+        case .hiit: .highIntensityIntervalTraining
+        case .other: .mixedCardio
+        }
+        let builder = HKWorkoutBuilder(healthStore: store, configuration: configuration, device: .local())
+        do {
+            try await builder.beginCollection(at: entry.date)
+            try await builder.endCollection(at: entry.date.addingTimeInterval(entry.minutes * 60))
+            return try await builder.finishWorkout()?.uuid
+        } catch {
+            return nil
+        }
+    }
+
     /// Removes a workout this app saved, when its session is deleted.
     static func deleteWorkout(id: UUID) async {
         guard isAvailable else { return }

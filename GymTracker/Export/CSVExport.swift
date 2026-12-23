@@ -92,6 +92,17 @@ enum CSVExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
+    static let cardioHeader = ["date", "kind", "minutes", "distance_km", "effort", "avg_heart_rate", "notes"]
+
+    static func cardio(_ entries: [CardioEntry]) -> String {
+        var lines = [line(cardioHeader)]
+        for entry in entries.sorted(by: { $0.date < $1.date }) {
+            lines.append(line([iso(entry.date), entry.kind.rawValue, number(entry.minutes), entry.distanceKm.map(number) ?? "",
+                               entry.effort.rawValue, entry.averageHeartRate.map(number) ?? "", entry.notes ?? ""]))
+        }
+        return lines.joined(separator: "\n") + "\n"
+    }
+
     // MARK: Files
 
     /// Writes every file into a fresh folder and returns their URLs: by default one in the
@@ -110,6 +121,7 @@ enum CSVExport {
         let readinessEntries = try context.fetch(FetchDescriptor<ReadinessEntry>())
         let adjustmentEntries = try context.fetch(FetchDescriptor<AdjustmentEntry>())
         let measurementEntries = try context.fetch(FetchDescriptor<MeasurementEntry>())
+        let cardioEntries = try context.fetch(FetchDescriptor<CardioEntry>())
 
         let tables: [(name: String, text: String, rows: Int)] = [
             ("workouts.csv", workouts(sessions), sessions.filter(\.isCompleted).count),
@@ -118,6 +130,7 @@ enum CSVExport {
             ("readiness.csv", readiness(readinessEntries), readinessEntries.count),
             ("adjustments.csv", adjustments(adjustmentEntries), adjustmentEntries.count),
             ("measurements.csv", measurements(measurementEntries), measurementEntries.count),
+            ("cardio.csv", cardio(cardioEntries), cardioEntries.count),
         ]
         var urls: [URL] = []
         for table in tables where table.rows > 0 {

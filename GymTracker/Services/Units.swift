@@ -3,6 +3,7 @@ import Foundation
 nonisolated enum Units {
     static let lbPerKg = 2.20462
     static let cmPerInch = 2.54
+    static let kmPerMile = 1.609344
 
     static func kg(fromLb lb: Double) -> Double { lb / lbPerKg }
     static func lb(fromKg kg: Double) -> Double { kg * lbPerKg }

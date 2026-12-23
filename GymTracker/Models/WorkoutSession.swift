@@ -30,6 +30,9 @@ final class WorkoutSession {
     var notes: String?
     /// Why a lift was missed, by exercise id (DESIGN.md §2.3). Set after the workout or in the editor.
     var missReasonsByExerciseID: [String: String] = [:]
+    /// Exercises joined to the one after them in a superset (DESIGN.md §2.7), by `Exercise.id`.
+    /// Copied from the program day at the start; changed here for today only.
+    var supersetLinks: [UUID] = []
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.session) var sets: [SetEntry] = []
 
     init(date: Date = .now, templateDayName: String, sleepHours: Double? = nil, soreness: [Muscle: Int] = [:]) {
@@ -98,6 +101,31 @@ final class WorkoutSession {
         return result
     }
 
+    /// The superset groups in workout order, as exercise ids.
+    var supersetOrder: [UUID] { orderedExercises.map(\.id) }
+
+    /// "A1", "A2"… for exercises in a superset today.
+    var supersetLabels: [UUID: String] {
+        Superset.labels(order: supersetOrder, links: Set(supersetLinks))
+    }
+
+    /// The exercises done back to back with `exercise`, itself included, in order.
+    func supersetGroup(of exercise: Exercise) -> [Exercise] {
+        let ids = Superset.group(of: exercise.id, order: supersetOrder, links: Set(supersetLinks))
+        let byID = Dictionary(orderedExercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// Joins `exercise` to the one after it, or splits it from that one.
+    func toggleSupersetWithNext(_ exercise: Exercise) {
+        supersetLinks = Superset.toggledLink(exercise.id, in: supersetLinks)
+    }
+
+    /// Takes `exercise` out of its superset.
+    func removeFromSuperset(_ exercise: Exercise) {
+        supersetLinks = Superset.removing(exercise.id, order: supersetOrder, links: supersetLinks)
+    }
+
     /// Sets with reps entered. Finishing drops the others, so the Finish dialog quotes this.
     var loggedSetCount: Int { sets.filter { $0.reps > 0 }.count }
 
@@ -124,6 +152,22 @@ final class WorkoutSession {
         return set
     }
 
+    /// "Same as last set": the exercise's next unlogged working set gets the last logged one's
+    /// weight, reps and RPE and is ticked done, so repeating a set is one tap. A set is added
+    /// when every planned one is logged. Nil before any working set is logged.
+    @discardableResult
+    func repeatLastSet(for exercise: Exercise, in context: ModelContext, now: Date = .now) -> SetEntry? {
+        let existing = sets(for: exercise)
+        guard let last = existing.last(where: { !$0.isWarmup && $0.reps > 0 }) else { return nil }
+        let open = existing.filter { !$0.isWarmup && $0.reps <= 0 }
+        let target = open.first(where: { $0.setNumber > last.setNumber }) ?? open.first ?? addSet(for: exercise, in: context)
+        target.weight = last.weight
+        target.reps = last.reps
+        target.rpe = last.rpe
+        target.completedAt = now
+        return target
+    }
+
     /// Inserts ramp sets before the exercise's working sets, renumbering so they sort first.
     @discardableResult
     func addWarmups(for exercise: Exercise, in context: ModelContext, metric: Bool = true) -> [SetEntry] {
@@ -147,8 +191,11 @@ final class WorkoutSession {
     /// halfway keeps what was done. Returns whether any logged sets remain.
     @discardableResult
     func skip(_ exercise: Exercise, in context: ModelContext) -> Bool {
+        let kept = sets.contains { $0.exercise?.persistentModelID == exercise.persistentModelID && $0.reps > 0 }
+        // Gone from the workout, it leaves its superset, rather than joining its partner to the next lift.
+        if !kept { removeFromSuperset(exercise) }
         for set in sets(for: exercise) where set.reps <= 0 { context.delete(set) }
-        return sets.contains { $0.exercise?.persistentModelID == exercise.persistentModelID && $0.reps > 0 }
+        return kept
     }
 
     /// Replaces `old`'s unlogged sets with the same number of working sets of `replacement` at
@@ -161,6 +208,10 @@ final class WorkoutSession {
         // Numbered after any sets of `old` that stay, so the two never interleave.
         let first = (existing.map(\.setNumber).max() ?? -1) + 1
         for set in existing where set.reps <= 0 { context.delete(set) }
+        // The replacement takes over the superset place, unless sets of `old` stay ahead of it.
+        if !existing.contains(where: { $0.reps > 0 }) {
+            supersetLinks = supersetLinks.map { $0 == old.id ? replacement.id : $0 }
+        }
         for number in 0..<count {
             let set = SetEntry(exerciseOrder: order, setNumber: first + number, weight: weight)
             set.exercise = replacement

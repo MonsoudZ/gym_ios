@@ -119,5 +119,13 @@ final class CSVExportTests: XCTestCase {
         XCTAssertEqual(adjustments[1], "2025-10-29T01:06:40.000Z,-100,-0.2,-0.5,-100,,")
         adjustment.targetKcalAfter = 2350
         XCTAssertEqual(CSVExport.adjustments([adjustment]).split(separator: "\n")[1], "2025-10-29T01:06:40.000Z,-100,-0.2,-0.5,-100,,2350")
+
+        let run = CardioEntry(date: Date(timeIntervalSince1970: 1_761_700_000), kind: .run, minutes: 32.5, distanceKm: 5.2,
+                              effort: .moderate, notes: "Easy, then strides")
+        let stairs = CardioEntry(date: Date(timeIntervalSince1970: 1_761_800_000), kind: .stairs, minutes: 15, effort: .hard)
+        let cardio = CSVExport.cardio([stairs, run]).split(separator: "\n")
+        XCTAssertEqual(cardio[0], "date,kind,minutes,distance_km,effort,avg_heart_rate,notes")
+        XCTAssertEqual(cardio[1], "2025-10-29T01:06:40.000Z,run,32.5,5.2,moderate,,\"Easy, then strides\"")
+        XCTAssertEqual(cardio[2], "2025-10-30T04:53:20.000Z,stairs,15,,hard,,")
     }
 }

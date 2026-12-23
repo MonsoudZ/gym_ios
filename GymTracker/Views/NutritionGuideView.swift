@@ -42,6 +42,12 @@ struct NutritionGuideView: View {
                 left out on its own, and "Fully logged" under any day's food lets you leave one out \
                 or count it back in.
                 """)
+            topic("Cardio and exercise calories", "figure.run", """
+                Don't eat back the calories a run or a bike ride burned. The measured target is \
+                worked out from what you eat and how your weight moves, so the cardio you usually do \
+                is already in it. Adding it again would count it twice. If you start doing much more \
+                cardio than before, the weekly check will pick that up within two or three weeks.
+                """)
             topic("Where foods come from", "fork.knife", """
                 Search shows your own foods first, then about 430 everyday foods bundled in the app, \
                 then branded products from Open Food Facts. Scanning a barcode looks the product up \
