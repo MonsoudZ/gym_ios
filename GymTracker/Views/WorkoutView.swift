@@ -26,6 +26,7 @@ struct WorkoutView: View {
 
     var body: some View {
         List {
+            progressStrip
             ForEach(session.orderedExercises, id: \.persistentModelID) { exercise in
                 let exerciseSets = session.sets(for: exercise)
                 Section {
@@ -68,23 +69,13 @@ struct WorkoutView: View {
                 } header: {
                     // The name opens the guide as a sheet; the rest keeps running underneath,
                     // since the timer is shared and not owned by this screen.
-                    HStack(spacing: 6) {
-                        Button { showingGuide = exercise } label: {
-                            HStack(spacing: 5) {
-                                Text(exercise.name)
-                                Image(systemName: "info.circle").imageScale(.small)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(exercise.name), how to do it")
-                        Spacer()
-                        exerciseMenu(exercise, hasLoggedSets: exerciseSets.contains { $0.reps > 0 })
-                    }
+                    exerciseHeader(exercise, sets: exerciseSets)
                 } footer: {
                     // The swipe hint once, under the first lift, not repeated under every one.
                     let isFirst = exercise.persistentModelID == session.orderedExercises.first?.persistentModelID
-                    Text("\(exercise.notes.map { "\($0)\n" } ?? "")\(exercise.repRangeLow)–\(exercise.repRangeHigh) reps · RPE \(Units.number(exercise.rpeCap)) or below · rest \(RestRule.label(exercise.restSeconds))"
-                         + (isFirst ? "\nSwipe a set right to mark it a warm-up; warm-ups don't count as volume." : ""))
+                    let lines = [exercise.notes, isFirst ? "Swipe a set right to mark it a warm-up; warm-ups don't count as volume." : nil]
+                        .compactMap { $0 }
+                    if !lines.isEmpty { Text(lines.joined(separator: "\n")) }
                 }
             }
             Section("Notes") {
@@ -103,7 +94,12 @@ struct WorkoutView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Finish") { requestFinish() }
+                // Prominent once every set is logged: finishing is then the next thing to do.
+                if allLogged {
+                    Button("Finish") { requestFinish() }.buttonStyle(.borderedProminent)
+                } else {
+                    Button("Finish") { requestFinish() }
+                }
             }
         }
         .confirmationDialog("\(setsMissingRPE) logged set\(setsMissingRPE == 1 ? " has" : "s have") no RPE. Without it a set counts as RPE 10 and cannot progress the lift.",
@@ -155,6 +151,71 @@ struct WorkoutView: View {
         .sheet(item: $swapping) { old in
             SessionExercisePicker(session: session, replacing: old, metric: metric)
         }
+    }
+
+    private var allLogged: Bool {
+        !session.sets.isEmpty && session.loggedSetCount == session.sets.count
+    }
+
+    /// How far through the workout: working sets done of planned, and time since it started.
+    private var progressStrip: some View {
+        let working = session.sets.filter { !$0.isWarmup }
+        let done = working.filter { $0.completedAt != nil }.count
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("\(done) of \(Units.count(working.count, "set"))")
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                Spacer()
+                TimelineView(.periodic(from: session.date, by: 60)) { context in
+                    let minutes = max(0, Int(context.date.timeIntervalSince(session.date) / 60))
+                    // Not for a workout picked back up the next day, where the clock means nothing.
+                    if minutes < 12 * 60 {
+                        Label(minutes < 60 ? "\(minutes) min" : "\(minutes / 60) h \(minutes % 60) min", systemImage: "clock")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            ProgressView(value: Double(done), total: Double(max(working.count, 1)))
+                .tint(done == working.count && done > 0 ? .green : .accentColor)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .animation(.snappy, value: done)
+    }
+
+    /// The lift's name (opens its guide), its target, how many working sets are done, and its menu.
+    private func exerciseHeader(_ exercise: Exercise, sets: [SetEntry]) -> some View {
+        let working = sets.filter { !$0.isWarmup }
+        let done = working.filter { $0.completedAt != nil }.count
+        let finished = !working.isEmpty && done == working.count
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // The name opens the guide as a sheet; the rest keeps running underneath, since the
+            // timer is shared and not owned by this screen.
+            Button { showingGuide = exercise } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                        Image(systemName: "info.circle").imageScale(.small).foregroundStyle(.secondary)
+                    }
+                    Text("\(exercise.repRangeLow)–\(exercise.repRangeHigh) reps · RPE \(Units.number(exercise.rpeCap)) or below · rest \(RestRule.label(exercise.restSeconds))")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(exercise.name), how to do it")
+            Spacer(minLength: 4)
+            if !working.isEmpty {
+                Label("\(done)/\(working.count)", systemImage: finished ? "checkmark.circle.fill" : "circle.dashed")
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(finished ? Color.green : Color.secondary)
+                    .accessibilityLabel("\(done) of \(working.count) sets done")
+            }
+            exerciseMenu(exercise, hasLoggedSets: sets.contains { $0.reps > 0 })
+        }
+        .textCase(nil)
+        .padding(.bottom, 2)
     }
 
     /// Swap or skip for today only: the program is not edited, and a skipped lift leaves no

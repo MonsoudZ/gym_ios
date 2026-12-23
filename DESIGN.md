@@ -313,6 +313,9 @@ heuristic, not a measured threshold, so the app states the two changes and draws
   button repeats. The number is still tappable to type, with a Done bar on the keyboard.
   Stepping up from an empty field starts at this session's last set, else last session's
   top set, else the rep target, so a set is usually one or two taps from logged.
+- At the top, working sets done of planned with a bar, and minutes since the start. Each
+  lift's header gives its name (opens the guide), its target (reps, RPE cap, rest) and how
+  many of its working sets are done. Finish turns prominent once every set has reps.
 - Each lift's sets sit under one SET · LB · REPS · RPE header, with last time's sets above
   it. RPE is a menu whose entries say reps left ("RPE 8 · 2 left"); the row shows the number
   under the RPE column.
