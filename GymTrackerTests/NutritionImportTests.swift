@@ -43,13 +43,15 @@ final class NutritionImportTests: XCTestCase {
         _ = try makeContext()
         let lunch = calendar.date(bySettingHour: 13, minute: 5, second: 0, of: day(-1))!
         let entries = [IntakeEntry(date: lunch, name: "Rice, chicken \"bowl\"", kcal: 650, protein: 45, carbs: 80, fat: 12, fibre: 4, grams: 420),
-                       IntakeEntry(date: lunch.addingTimeInterval(3600), name: "Apple", kcal: 95)]
+                       IntakeEntry(date: lunch.addingTimeInterval(3600), name: "Apple", kcal: 95,
+                                   detail: NutrientDetail(sugar: 19, sodiumMg: 2, potassiumMg: 195))]
         let file = try NutritionImportParser.parse(CSVExport.food(entries))
         XCTAssertEqual(file.kind, .food)
         XCTAssertEqual(file.foods.count, 2)
         XCTAssertEqual(file.foods[0], ImportedFood(date: lunch, name: "Rice, chicken \"bowl\"", kcal: 650, protein: 45, carbs: 80, fat: 12, fibre: 4, grams: 420))
         XCTAssertEqual(file.foods[1].name, "Apple")
         XCTAssertNil(file.foods[1].grams)
+        XCTAssertEqual(file.foods[1].detail, NutrientDetail(sugar: 19, sodiumMg: 2, potassiumMg: 195), "unknown stays unknown")
         XCTAssertEqual(file.foods[1].date, lunch.addingTimeInterval(3600))
     }
 

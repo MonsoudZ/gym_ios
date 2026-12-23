@@ -118,6 +118,34 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// A bundled food on the log screen with its detail nutrients, the day's full nutrition once
+    /// it is logged, and the "How nutrition works" page.
+    @MainActor
+    func testFoodDetail() {
+        launch()
+        tab("Nutrition")
+        guard tapIfPresent(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add food'")).firstMatch) else { return }
+        let search = app.searchFields.firstMatch
+        guard tapIfPresent(search) else { return }
+        search.typeText("milk whole")
+        guard tapIfPresent(app.staticTexts["Milk, whole"].firstMatch) else { return }
+        shotScrolling("15-log-food", pages: 3)
+        guard tapIfPresent(app.buttons["Log"]) else { return }
+
+        let full = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Full nutrition'")).firstMatch
+        for _ in 0..<4 where !(full.exists && full.isHittable) { app.swipeUp() }
+        if tapIfPresent(full) {
+            shotScrolling("15-full-nutrition", pages: 3)
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+
+        let guide = app.buttons.matching(NSPredicate(format: "label CONTAINS 'How nutrition works'")).firstMatch
+        for _ in 0..<8 where !(guide.exists && guide.isHittable) { app.swipeUp() }
+        if tapIfPresent(guide) {
+            shotScrolling("15-nutrition-guide", pages: 6)
+        }
+    }
+
     /// The screens with typed numbers and side-by-side values, at a large accessibility text size.
     @MainActor
     func testLargeText() {

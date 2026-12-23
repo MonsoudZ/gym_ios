@@ -89,8 +89,19 @@ nonisolated struct OpenFoodFactsClient: Sendable {
                              fatPer100g: value("fat_100g") ?? 0,
                              fibrePer100g: value("fiber_100g") ?? 0,
                              servingGrams: servingQuantity?.value,
-                             servingDescription: servingSize)
+                             servingDescription: servingSize,
+                             detailPer100g: OpenFoodFactsClient.detail(value))
         }
+    }
+
+    /// The detail nutrients Open Food Facts gives per 100 g. Sodium, cholesterol and potassium
+    /// come in grams there; the app keeps them in mg. A key that is absent stays unknown.
+    static func detail(_ value: (String) -> Double?) -> NutrientDetail {
+        NutrientDetail(sugar: value("sugars_100g"),
+                       saturatedFat: value("saturated-fat_100g"),
+                       sodiumMg: value("sodium_100g").map { $0 * 1000 },
+                       cholesterolMg: value("cholesterol_100g").map { $0 * 1000 },
+                       potassiumMg: value("potassium_100g").map { $0 * 1000 })
     }
 
     /// Brands arrive as "A, B" from the product API and as ["A", "B"] from search.

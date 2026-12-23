@@ -28,6 +28,8 @@ struct NewFoodView: View {
     @State private var carbs: Double?
     @State private var fat: Double?
     @State private var fibre: Double?
+    /// Sugar, saturated fat, sodium, cholesterol, potassium, as the label gives them; blank is unknown.
+    @State private var detail = NutrientDetail()
     @State private var gramsPerCup: Double?
     @State private var pieceGrams: Double?
     @State private var pieceName = ""
@@ -65,6 +67,15 @@ struct NewFoodView: View {
                     Text(basis == .serving
                          ? "As the label gives it. The serving weight is on the label too, usually in brackets after the serving size."
                          : "Per 100 g, as most labels outside the US give it.")
+                }
+                Section {
+                    ForEach(NutrientDetail.Nutrient.allCases, id: \.self) { nutrient in
+                        numberField(nutrient.name, $detail[nutrient], unit: nutrient.unit)
+                    }
+                } header: {
+                    Text("More from the label (optional)")
+                } footer: {
+                    Text("Leave a line blank when the label doesn't give it: blank counts as unknown, not zero.")
                 }
                 Section {
                     numberField("1 cup weighs", $gramsPerCup, unit: "g")
@@ -114,9 +125,11 @@ struct NewFoodView: View {
             servingDescription = d.servingDescription ?? ""
             let m = d.macros(forGrams: serving)
             (kcal, protein, carbs, fat, fibre) = (m.kcal.rounded(), m.protein, m.carbs, m.fat, m.fibre)
+            detail = d.detail(forGrams: serving)
         } else {
             basis = .hundredGrams
             (kcal, protein, carbs, fat, fibre) = (d.kcalPer100g, d.proteinPer100g, d.carbsPer100g, d.fatPer100g, d.fibrePer100g)
+            detail = d.detailPer100g
         }
         gramsPerCup = d.gramsPerCup
         pieceGrams = d.pieceGrams
@@ -133,7 +146,8 @@ struct NewFoodView: View {
             servingDescription: basis == .serving && !servingDescription.isEmpty ? servingDescription : nil,
             gramsPerCup: (gramsPerCup ?? 0) > 0 ? gramsPerCup : nil,
             pieceGrams: (pieceGrams ?? 0) > 0 ? pieceGrams : nil,
-            pieceName: (pieceGrams ?? 0) > 0 ? (pieceName.isEmpty ? "piece" : pieceName) : nil)
+            pieceName: (pieceGrams ?? 0) > 0 ? (pieceName.isEmpty ? "piece" : pieceName) : nil,
+            detail: detail)
         if let editing {
             editing.update(from: draft)
             // A measure cleared in the form is cleared on the food too; update(from:) keeps old values for nil.
@@ -142,6 +156,7 @@ struct NewFoodView: View {
             editing.gramsPerCup = draft.gramsPerCup
             editing.pieceGrams = draft.pieceGrams
             editing.pieceName = draft.pieceName
+            editing.detailPer100g = draft.detailPer100g
         } else {
             context.insert(FoodItem(draft: draft))
         }

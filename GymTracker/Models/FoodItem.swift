@@ -19,6 +19,12 @@ final class FoodItem {
     var gramsPerCup: Double?
     var pieceGrams: Double?
     var pieceName: String?
+    /// Detail nutrients per 100 g (NutrientDetail). Nil is "not known", never zero.
+    var sugarPer100g: Double? = nil
+    var saturatedFatPer100g: Double? = nil
+    var sodiumMgPer100g: Double? = nil
+    var cholesterolMgPer100g: Double? = nil
+    var potassiumMgPer100g: Double? = nil
     var lastUsed: Date
     var useCount: Int
 
@@ -38,13 +44,30 @@ final class FoodItem {
         pieceName = draft.pieceName
         lastUsed = .now
         useCount = 0
+        // Through the computed property, so only once every stored property has a value.
+        detailPer100g = draft.detailPer100g
     }
 
     var draft: FoodDraft {
         FoodDraft(name: name, brand: brand, barcode: barcode, kcalPer100g: kcalPer100g, proteinPer100g: proteinPer100g,
                   carbsPer100g: carbsPer100g, fatPer100g: fatPer100g, fibrePer100g: fibrePer100g,
                   servingGrams: servingGrams, servingDescription: servingDescription,
-                  gramsPerCup: gramsPerCup, pieceGrams: pieceGrams, pieceName: pieceName)
+                  gramsPerCup: gramsPerCup, pieceGrams: pieceGrams, pieceName: pieceName,
+                  detailPer100g: detailPer100g)
+    }
+
+    var detailPer100g: NutrientDetail {
+        get {
+            NutrientDetail(sugar: sugarPer100g, saturatedFat: saturatedFatPer100g, sodiumMg: sodiumMgPer100g,
+                           cholesterolMg: cholesterolMgPer100g, potassiumMg: potassiumMgPer100g)
+        }
+        set {
+            sugarPer100g = newValue.sugar
+            saturatedFatPer100g = newValue.saturatedFat
+            sodiumMgPer100g = newValue.sodiumMg
+            cholesterolMgPer100g = newValue.cholesterolMg
+            potassiumMgPer100g = newValue.potassiumMg
+        }
     }
 
     func update(from draft: FoodDraft) {
@@ -61,45 +84,7 @@ final class FoodItem {
         gramsPerCup = draft.gramsPerCup ?? gramsPerCup
         pieceGrams = draft.pieceGrams ?? pieceGrams
         pieceName = draft.pieceName ?? pieceName
-    }
-}
-
-/// Unit-free food description shared by search results, saved foods and the log screen.
-nonisolated struct FoodDraft: Hashable, Sendable, Identifiable {
-    var name: String
-    var brand: String = ""
-    var barcode: String? = nil
-    var kcalPer100g: Double
-    var proteinPer100g: Double = 0
-    var carbsPer100g: Double = 0
-    var fatPer100g: Double = 0
-    var fibrePer100g: Double = 0
-    var servingGrams: Double? = nil
-    var servingDescription: String? = nil
-    /// Household measures: grams in a cup (volume units), grams in one piece and its name.
-    var gramsPerCup: Double? = nil
-    var pieceGrams: Double? = nil
-    var pieceName: String? = nil
-
-    var id: String { barcode ?? "\(brand)|\(name)" }
-
-    var displayName: String { brand.isEmpty ? name : "\(name) · \(brand)" }
-
-    /// A food described the way a label or a recipe gives it: nutrition for `basisGrams` of it
-    /// (a serving, or 100 g), scaled to the per-100 g the app stores.
-    static func from(name: String, brand: String = "", basisGrams: Double, kcal: Double, protein: Double, carbs: Double, fat: Double, fibre: Double,
-                     servingGrams: Double? = nil, servingDescription: String? = nil,
-                     gramsPerCup: Double? = nil, pieceGrams: Double? = nil, pieceName: String? = nil) -> FoodDraft {
-        let scale = basisGrams > 0 ? 100 / basisGrams : 0
-        return FoodDraft(name: name, brand: brand, kcalPer100g: kcal * scale, proteinPer100g: protein * scale,
-                         carbsPer100g: carbs * scale, fatPer100g: fat * scale, fibrePer100g: fibre * scale,
-                         servingGrams: servingGrams, servingDescription: servingDescription,
-                         gramsPerCup: gramsPerCup, pieceGrams: pieceGrams, pieceName: pieceName)
-    }
-
-    func macros(forGrams grams: Double) -> Macros {
-        let f = grams / 100
-        return Macros(kcal: kcalPer100g * f, protein: proteinPer100g * f, fat: fatPer100g * f,
-                      carbs: carbsPer100g * f, fibre: fibrePer100g * f)
+        // A value the new description gives replaces the old; one it leaves unknown keeps the old.
+        detailPer100g = draft.detailPer100g.filling(from: detailPer100g)
     }
 }

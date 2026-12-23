@@ -185,12 +185,12 @@ The engine is the same for all of them, so you can edit freely.
 
 **Exercise guide.** Every library exercise has a detail screen: a two-line summary, the
 equipment, four cues, a two-frame stick-figure diagram of the movement (`MovementPattern`;
-43 patterns shared across the 95 exercises) and a front-and-back muscle map shaded by the
+48 patterns shared across the 140 exercises) and a front-and-back muscle map shaded by the
 exercise's muscle weightings. Custom exercises get the muscle map and targets only. It opens
 from a program day, the picker's info button, the workout's exercise menu and a lift's
 progress screen. The cues are coaching convention, not study results.
 
-**Exercise library.** About 95 exercises ship with the app, grouped by main muscle in the
+**Exercise library.** About 140 exercises ship with the app, grouped by main muscle in the
 picker, each with muscle weightings, a rep range by its role (3–6 heavy barbell, 6–12
 compound, 12–20 isolation) and a plate-step increment. Entries added to the library in a
 later version are inserted on launch; an exercise the lifter already has under the same
@@ -522,8 +522,22 @@ correction fixes everything downstream.
 4. ~~Is a food database needed in v1, or are saved meals plus manual entry enough to start?~~
    Answered by building all of it: manual entry, saved meals, Open Food Facts by name search or
    barcode scan (free, open, no account), recently used foods kept locally, and a bundled list of
-   about a hundred everyday foods (`GenericFoods`: oats, milk, eggs, chicken, rice, fruit,
-   vegetables, condiments) with USDA-typical values per 100 g and what a cup or a piece weighs.
+   about 430 everyday foods (`GenericFoods`: grains, dairy, meat and fish, legumes, fruit,
+   vegetables, condiments, snacks, restaurant dishes, drinks), each matched by hand to one USDA
+   FoodData Central SR Legacy record, with its values per 100 g and what a cup or a piece weighs.
+   Where SR Legacy has no fair record (oat milk, a typical protein bar, sushi, a latte) the food
+   keeps estimated macros and no detail nutrients.
+   Beyond the macros a food can carry sugar, saturated fat, sodium, cholesterol and potassium
+   (`NutrientDetail`), from USDA, from Open Food Facts, or typed from a label. Each is optional
+   and a missing one is unknown, never zero; a logged entry keeps them for its amount. The log
+   screen lists the ones known for that amount; "Full nutrition" under a day's food sums each over
+   the foods that gave it and says "from 3 of 5 foods" when some did not, so a partial total reads
+   as a floor. Sodium is read against the Dietary Guidelines' 2,300 mg limit, saturated fat
+   against 10% of the calorie target, potassium against the National Academies' adequate intake
+   (3,400 mg men, 2,600 mg women); total sugar and cholesterol have no daily number in current
+   guidelines and get none. "How nutrition works" at the foot of the tab explains the target,
+   the trend, the weekly check, the macros, food sources, portions and these nutrients in plain
+   words.
    Amounts are logged in household measures (`Portion`): grams and ounces always; cups,
    tablespoons, teaspoons, millilitres and fluid ounces where the food has a cup weight;
    pieces ("2 large eggs") and label servings where it has those. Quantities take fractions as

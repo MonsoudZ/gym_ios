@@ -298,12 +298,13 @@ struct LogFoodView: View {
                         Text("This product gives no serving or cup weight, so it is logged by weight.")
                     }
                 }
-                Section("This amount") {
-                    LabeledContent("Calories") { Text("\(Units.number(macros.kcal, maxFraction: 0)) kcal").monospacedDigit() }
-                    LabeledContent("Protein") { Text("\(Units.number(macros.protein, maxFraction: 0)) g").monospacedDigit() }
-                    LabeledContent("Carbs") { Text("\(Units.number(macros.carbs, maxFraction: 0)) g").monospacedDigit() }
-                    LabeledContent("Fat") { Text("\(Units.number(macros.fat, maxFraction: 0)) g").monospacedDigit() }
-                    LabeledContent("Fibre") { Text("\(Units.number(macros.fibre, maxFraction: 0)) g").monospacedDigit() }
+                let detail = draft.detail(forGrams: grams)
+                Section {
+                    NutritionFactsRows(macros: macros, detail: detail)
+                } header: {
+                    Text("This amount")
+                } footer: {
+                    if let note = NutritionFactsRows.unknownNote(detail) { Text(note) }
                 }
             }
             .navigationTitle("Log food")
@@ -360,7 +361,8 @@ struct LogFoodView: View {
         let m = macros
         context.insert(IntakeEntry(date: IntakeEntry.timestamp(for: logDate), name: draft.displayName, kcal: m.kcal,
                                    protein: m.protein, carbs: m.carbs, fat: m.fat, fibre: m.fibre, grams: grams,
-                                   portionLabel: unit == .gram ? nil : portion.label(for: draft)))
+                                   portionLabel: unit == .gram ? nil : portion.label(for: draft),
+                                   detail: draft.detail(forGrams: grams)))
         let existing = savedFoods.first { item in
             if let code = draft.barcode, item.barcode == code { return true }
             return item.name == draft.name && item.brand == draft.brand

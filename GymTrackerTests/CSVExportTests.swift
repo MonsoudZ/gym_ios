@@ -100,10 +100,12 @@ final class CSVExportTests: XCTestCase {
         XCTAssertEqual(bodyweight[0], "date,kg,lb,source")
         XCTAssertTrue(bodyweight[1].hasSuffix(",80,176.37,health"), String(bodyweight[1]))
 
-        let meal = IntakeEntry(date: Date(timeIntervalSince1970: 1_761_700_000), name: "Eggs, scrambled", kcal: 300, protein: 20, fat: 22, grams: 150)
+        let meal = IntakeEntry(date: Date(timeIntervalSince1970: 1_761_700_000), name: "Eggs, scrambled", kcal: 300, protein: 20, fat: 22, grams: 150,
+                               detail: NutrientDetail(saturatedFat: 6.5, sodiumMg: 420))
         let food = CSVExport.food([meal]).split(separator: "\n")
-        XCTAssertEqual(food[0], "date,time,name,kcal,protein_g,carbs_g,fat_g,fibre_g,grams")
-        XCTAssertTrue(food[1].hasSuffix(",\"Eggs, scrambled\",300,20,0,22,0,150"), String(food[1]))
+        XCTAssertEqual(food[0], "date,time,name,kcal,protein_g,carbs_g,fat_g,fibre_g,grams,sugar_g,saturated_fat_g,sodium_mg,cholesterol_mg,potassium_mg")
+        // Unknown sugar, cholesterol and potassium are blank, not zero.
+        XCTAssertTrue(food[1].hasSuffix(",\"Eggs, scrambled\",300,20,0,22,0,150,,6.5,420,,"), String(food[1]))
 
         let entry = ReadinessEntry(date: .now, sleepHours: 7.5, soreness: [.chest: 4, .quads: 4])
         let readiness = CSVExport.readiness([entry]).split(separator: "\n")

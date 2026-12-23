@@ -42,13 +42,16 @@ enum CSVExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    static let foodHeader = ["date", "time", "name", "kcal", "protein_g", "carbs_g", "fat_g", "fibre_g", "grams"]
+    /// The detail columns are blank where the food didn't give the nutrient: blank is unknown.
+    static let foodHeader = ["date", "time", "name", "kcal", "protein_g", "carbs_g", "fat_g", "fibre_g", "grams",
+                             "sugar_g", "saturated_fat_g", "sodium_mg", "cholesterol_mg", "potassium_mg"]
 
     static func food(_ entries: [IntakeEntry]) -> String {
         var lines = [line(foodHeader)]
         for entry in entries.sorted(by: { $0.date < $1.date }) {
             lines.append(line([day(entry.date), time(entry.date), entry.name, number(entry.kcal), number(entry.protein),
-                               number(entry.carbs), number(entry.fat), number(entry.fibre), entry.grams.map(number) ?? ""]))
+                               number(entry.carbs), number(entry.fat), number(entry.fibre), entry.grams.map(number) ?? ""]
+                              + NutrientDetail.Nutrient.allCases.map { entry.detail[$0].map(number) ?? "" }))
         }
         return lines.joined(separator: "\n") + "\n"
     }

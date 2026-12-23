@@ -41,10 +41,17 @@ struct NutritionView: View {
                     // The weekly decision first when one is due, then what is used every day.
                     weeklyCheckSection(snap, settings: settings)
                     targetSection(snap, settings: settings)
-                    daySection
+                    daySection(snap, settings: settings)
                     bodyweightSection(snap, settings: settings)
                     expenditureSection(snap, settings: settings)
                     measurementsSection(snap, settings: settings)
+                    Section {
+                        NavigationLink {
+                            NutritionGuideView()
+                        } label: {
+                            Label("How nutrition works", systemImage: "questionmark.circle")
+                        }
+                    }
                 }
             }
             .navigationTitle("Nutrition")
@@ -294,7 +301,7 @@ struct NutritionView: View {
         }
     }
 
-    private var daySection: some View {
+    private func daySection(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
         Section {
             dayPicker
             let entries = intake.filter { calendar.isDate($0.date, inSameDayAs: shownDay) }
@@ -332,6 +339,14 @@ struct NutritionView: View {
                 for index in offsets { context.delete(entries[index]) }
                 context.saveOrLog()
                 LogReminders.refresh(context: context)
+            }
+            if !entries.isEmpty {
+                NavigationLink {
+                    DayNutritionView(dayLabel: shownDayLabel, entries: entries, targets: snap.macros,
+                                     kcalTarget: snap.targetKcal, isMale: settings.isMale)
+                } label: {
+                    Label("Full nutrition", systemImage: "list.bullet.rectangle")
+                }
             }
             if !intake.isEmpty {
                 Button("Save foods as a meal", systemImage: "square.stack") { showSaveMeal = true }

@@ -28,6 +28,23 @@ final class IntakeEntry {
     var grams: Double?
     /// How the amount was given ("½ cup", "2 large eggs"), beside the grams it came to.
     var portionLabel: String?
+    /// Detail nutrients for the amount eaten (NutrientDetail). Nil: the food did not say.
+    var sugar: Double? = nil
+    var saturatedFat: Double? = nil
+    var sodiumMg: Double? = nil
+    var cholesterolMg: Double? = nil
+    var potassiumMg: Double? = nil
+
+    var detail: NutrientDetail {
+        get { NutrientDetail(sugar: sugar, saturatedFat: saturatedFat, sodiumMg: sodiumMg, cholesterolMg: cholesterolMg, potassiumMg: potassiumMg) }
+        set {
+            sugar = newValue.sugar
+            saturatedFat = newValue.saturatedFat
+            sodiumMg = newValue.sodiumMg
+            cholesterolMg = newValue.cholesterolMg
+            potassiumMg = newValue.potassiumMg
+        }
+    }
 
     /// The timestamp for a food logged against `day`: now when that is today, else noon on
     /// that day, so a backdated entry sorts into its day whatever the time zone does.
@@ -37,7 +54,7 @@ final class IntakeEntry {
     }
 
     init(date: Date = .now, name: String, kcal: Double, protein: Double = 0, carbs: Double = 0, fat: Double = 0, fibre: Double = 0,
-         grams: Double? = nil, portionLabel: String? = nil) {
+         grams: Double? = nil, portionLabel: String? = nil, detail: NutrientDetail = NutrientDetail()) {
         self.date = date
         self.name = name
         self.kcal = kcal
@@ -47,6 +64,7 @@ final class IntakeEntry {
         self.fibre = fibre
         self.grams = grams
         self.portionLabel = portionLabel
+        self.detail = detail
     }
 }
 

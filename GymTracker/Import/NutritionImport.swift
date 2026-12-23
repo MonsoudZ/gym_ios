@@ -29,6 +29,7 @@ nonisolated struct ImportedFood: Hashable, Sendable {
     var fat: Double
     var fibre: Double
     var grams: Double?
+    var detail = NutrientDetail()
 }
 
 nonisolated struct NutritionImport: Sendable {
@@ -121,7 +122,13 @@ nonisolated enum NutritionImportParser {
                     carbs: CSVTable.number(table.value(row, "carbs_g")) ?? 0,
                     fat: CSVTable.number(table.value(row, "fat_g")) ?? 0,
                     fibre: CSVTable.number(table.value(row, "fibre_g")) ?? 0,
-                    grams: CSVTable.number(table.value(row, "grams"))))
+                    grams: CSVTable.number(table.value(row, "grams")),
+                    // Files from before these columns, or from another app, leave them unknown.
+                    detail: NutrientDetail(sugar: CSVTable.number(table.value(row, "sugar_g")),
+                                           saturatedFat: CSVTable.number(table.value(row, "saturated_fat_g")),
+                                           sodiumMg: CSVTable.number(table.value(row, "sodium_mg")),
+                                           cholesterolMg: CSVTable.number(table.value(row, "cholesterol_mg")),
+                                           potassiumMg: CSVTable.number(table.value(row, "potassium_mg")))))
             }
         }
         guard result.count > 0 else { throw NutritionImportError.noRows }
@@ -190,7 +197,8 @@ enum NutritionImportService {
             for food in file.foods {
                 guard keys.insert(foodKey(date: food.date, name: food.name, kcal: food.kcal)).inserted else { outcome.skipped += 1; continue }
                 context.insert(IntakeEntry(date: food.date, name: food.name, kcal: food.kcal, protein: food.protein,
-                                           carbs: food.carbs, fat: food.fat, fibre: food.fibre, grams: food.grams))
+                                           carbs: food.carbs, fat: food.fat, fibre: food.fibre, grams: food.grams,
+                                           detail: food.detail))
                 outcome.added += 1
             }
         case .measurements:

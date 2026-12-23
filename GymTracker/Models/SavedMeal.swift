@@ -11,10 +11,13 @@ nonisolated struct MealComponent: Codable, Hashable, Sendable {
     var fat: Double
     var fibre: Double
     var grams: Double?
+    /// Sugar, sodium and the rest for this amount. Optional so meals saved before it decode.
+    var detail: NutrientDetail? = nil
 
     func scaled(by factor: Double) -> MealComponent {
         MealComponent(name: name, kcal: kcal * factor, protein: protein * factor, carbs: carbs * factor,
-                      fat: fat * factor, fibre: fibre * factor, grams: grams.map { $0 * factor })
+                      fat: fat * factor, fibre: fibre * factor, grams: grams.map { $0 * factor },
+                      detail: detail?.scaled(by: factor))
     }
 }
 
@@ -37,7 +40,8 @@ final class SavedMeal {
     convenience init(name: String, from entries: [IntakeEntry]) {
         self.init(name: name, components: entries.map {
             MealComponent(name: $0.name, kcal: $0.kcal, protein: $0.protein, carbs: $0.carbs,
-                          fat: $0.fat, fibre: $0.fibre, grams: $0.grams)
+                          fat: $0.fat, fibre: $0.fibre, grams: $0.grams,
+                          detail: $0.detail.isEmpty ? nil : $0.detail)
         })
     }
 
@@ -58,7 +62,7 @@ final class SavedMeal {
         let entries = components.map { component -> IntakeEntry in
             let c = component.scaled(by: scale)
             return IntakeEntry(date: date, name: c.name, kcal: c.kcal, protein: c.protein, carbs: c.carbs,
-                               fat: c.fat, fibre: c.fibre, grams: c.grams)
+                               fat: c.fat, fibre: c.fibre, grams: c.grams, detail: c.detail ?? NutrientDetail())
         }
         entries.forEach(context.insert)
         lastUsed = date
