@@ -26,6 +26,23 @@ final class SetupSnapshotTests: XCTestCase {
         XCTAssertEqual(try SetupSnapshot.decode(original.encoded()), original)
     }
 
+    func testPlatesRoundTripAndOlderFilesHaveNone() throws {
+        var original = snapshot(exercises: [exercise("Bench")])
+        original.settings.missingPoundPlates = "2.5,35.0"
+        XCTAssertEqual(try SetupSnapshot.decode(original.encoded()).settings.missingPoundPlates, "2.5,35.0")
+
+        // A file from before the plate line: the keys are absent, not empty.
+        let plain = snapshot(exercises: [exercise("Bench")])
+        var json = try JSONSerialization.jsonObject(with: plain.encoded()) as! [String: Any]
+        var settings = json["settings"] as! [String: Any]
+        settings.removeValue(forKey: "missingPoundPlates")
+        settings.removeValue(forKey: "missingKilogramPlates")
+        json["settings"] = settings
+        let old = try SetupSnapshot.decode(JSONSerialization.data(withJSONObject: json))
+        XCTAssertNil(old.settings.missingPoundPlates)
+        XCTAssertNil(old.settings.missingKilogramPlates)
+    }
+
     func testRefusesFilesItCannotRead() {
         XCTAssertThrowsError(try SetupSnapshot.decode(Data("date,kg\n".utf8))) {
             XCTAssertEqual($0 as? SetupSnapshotError, .notASetupFile)

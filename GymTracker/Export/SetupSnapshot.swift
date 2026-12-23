@@ -61,6 +61,9 @@ nonisolated struct SetupSnapshot: Codable, Equatable, Sendable {
         var lastAdjustmentDate: Date?
         var weeklySessionTarget: Int
         var autoBackupEnabled: Bool
+        /// Optional: files written before the plate line have neither.
+        var missingPoundPlates: String? = nil
+        var missingKilogramPlates: String? = nil
     }
 
     func encoded() throws -> Data {

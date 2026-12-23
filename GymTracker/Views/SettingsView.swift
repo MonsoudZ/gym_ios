@@ -57,6 +57,7 @@ private struct SettingsForm: View {
                 page("Training", icon: "dumbbell.fill", tint: .blue, value: trainingValue) {
                     WeeklyTargetSection(settings: settings, programs: programs)
                     RepRangesSection(settings: settings)
+                    PlatesSection(settings: settings)
                 }
                 page("Goal and nutrition", icon: "target", tint: .orange, value: goalValue) {
                     GoalSection(settings: settings)

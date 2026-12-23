@@ -110,6 +110,15 @@ final class UserSettings {
     var weeklySessionTarget: Int = 0
     /// Writes the CSV export to the app's folder in Files once a week (AutoBackup).
     var autoBackupEnabled: Bool = true
+    /// Standard plates the lifter does not own, one list per unit ("2.5,35"), so switching units
+    /// does not carry a pound choice onto kilogram plates (PlateMath). Empty: all of them.
+    var missingPoundPlatesRaw: String = ""
+    var missingKilogramPlatesRaw: String = ""
+
+    /// The plates the plate line loads from, in the current unit.
+    var ownedPlates: [Double] {
+        PlateMath.owned(metric: usesMetric, missing: usesMetric ? missingKilogramPlatesRaw : missingPoundPlatesRaw)
+    }
 
     init() {
         usesMetric = false

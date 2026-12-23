@@ -347,3 +347,32 @@ struct DataSection: View {
         }
     }
 }
+
+/// Which standard plates the lifter owns, for the plate line on barbell lifts.
+struct PlatesSection: View {
+    @Bindable var settings: UserSettings
+
+    var body: some View {
+        let metric = settings.usesMetric
+        let unit = metric ? "kg" : "lb"
+        Section {
+            ForEach(PlateMath.standardPlates(metric: metric), id: \.self) { plate in
+                Toggle("\(Units.number(plate, maxFraction: 2)) \(unit)", isOn: owns(plate))
+            }
+        } header: {
+            Text("Plates you own")
+        } footer: {
+            Text("Barbell lifts show what goes on each side of a \(Units.number(PlateMath.barWeight(metric: metric))) \(unit) bar, from these. Switch off any you don't have and the nearest weight they make is shown.")
+        }
+    }
+
+    private func owns(_ plate: Double) -> Binding<Bool> {
+        Binding(get: { settings.ownedPlates.contains(plate) }, set: { on in
+            let metric = settings.usesMetric
+            var missing = Set(PlateMath.standardPlates(metric: metric).filter { !settings.ownedPlates.contains($0) })
+            if on { missing.remove(plate) } else { missing.insert(plate) }
+            let raw = PlateMath.missingString(missing)
+            if metric { settings.missingKilogramPlatesRaw = raw } else { settings.missingPoundPlatesRaw = raw }
+        })
+    }
+}

@@ -313,7 +313,13 @@ heuristic, not a measured threshold, so the app states the two changes and draws
   button repeats. The number is still tappable to type, with a Done bar on the keyboard.
   Stepping up from an empty field starts at this session's last set, else last session's
   top set, else the rep target, so a set is usually one or two taps from logged.
-- RPE is a menu whose entries say reps left ("RPE 8 · 2 left"), never a bare number.
+- Each lift's sets sit under one SET · LB · REPS · RPE header, with last time's sets above
+  it. RPE is a menu whose entries say reps left ("RPE 8 · 2 left"); the row shows the number
+  under the RPE column.
+- Barbell lifts (by the library guide's equipment; custom exercises have none) add a plate
+  line for the next set to do: "195 lb: 45 + 25 + 5 each side" on a 45 lb or 20 kg bar, the
+  fewest plates from the ones the lifter owns (Settings → Training, all standard plates by
+  default). A weight those plates cannot make shows the nearest one under it, in orange.
 - The set number at the start of the row is the done button: it fills green once tapped.
 - Ticking a set done dims the row and starts the exercise's rest countdown in a bar at the
   bottom: time left, +30 s, skip. A haptic marks the end of the rest. Warm-ups start no timer.

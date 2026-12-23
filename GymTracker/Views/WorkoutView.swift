@@ -189,9 +189,37 @@ struct WorkoutView: View {
                     .foregroundStyle(.secondary)
                 }
             }
+            plateLine(exercise)
             SetColumnsHeader(unit: metric ? "kg" : "lb")
         }
         .listRowSeparator(.hidden, edges: .bottom)
+    }
+
+    /// What goes on each side of the bar for the next set to do, on barbell lifts only: the
+    /// library's guide names the equipment, and a custom exercise has no guide to go by.
+    @ViewBuilder private func plateLine(_ exercise: Exercise) -> some View {
+        let sets = session.sets(for: exercise).filter { !$0.isWarmup && $0.weight > 0 }
+        if ExerciseGuides.guide(for: exercise.librarySpecName ?? exercise.name)?.implement == .barbell,
+           let settings = settingsList.first,
+           let next = sets.first(where: { $0.completedAt == nil }) ?? sets.last {
+            let unit = metric ? "kg" : "lb"
+            let total = Units.display(next.weight, metric: metric)
+            if let loading = PlateMath.loading(total: total, bar: PlateMath.barWeight(metric: metric), plates: settings.ownedPlates) {
+                Label {
+                    if loading.shortBy > 0 {
+                        Text("\(Units.number(total)) \(unit): \(PlateMath.describe(loading)) each side makes \(Units.number(loading.total)), \(Units.number(loading.shortBy, maxFraction: 2)) \(unit) short with your plates")
+                    } else if loading.perSide.isEmpty {
+                        Text("\(Units.number(total)) \(unit): empty bar")
+                    } else {
+                        Text("\(Units.number(total)) \(unit): \(PlateMath.describe(loading)) each side")
+                    }
+                } icon: {
+                    Image(systemName: "circle.circle")
+                }
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(loading.shortBy > 0 ? Color.orange : Color.secondary)
+            }
+        }
     }
 
     private func startRest(after exercise: Exercise) {
