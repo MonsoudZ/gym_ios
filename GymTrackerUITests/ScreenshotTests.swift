@@ -201,5 +201,11 @@ final class ScreenshotTests: XCTestCase {
             shot("08-settings-\(name)")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
+
+        // The active program, with what it adds up to worked out live.
+        tab("Settings")
+        if tapIfPresent(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Edit '")).firstMatch) {
+            shotScrolling("09-program", pages: 3)
+        }
     }
 }

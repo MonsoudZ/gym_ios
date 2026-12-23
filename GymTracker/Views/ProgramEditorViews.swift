@@ -7,6 +7,7 @@ struct ProgramsListView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Program.createdAt) private var programs: [Program]
     @Query private var settingsList: [UserSettings]
+    @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @State private var newName = ""
     @State private var showNew = false
     @State private var programToDelete: Program?
@@ -20,9 +21,12 @@ struct ProgramsListView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(program.name)
-                            Text(Units.count(program.days.count, "day") + " a week").font(.caption).foregroundStyle(.secondary)
-                            if !program.summary.isEmpty {
-                                Text(program.summary).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                            // Worked out from the program as it is, so an edit shows here at once.
+                            Text(ProgramAnalysis.headline(program.analysis(exercises: exercises,
+                                                                             sessionsPerWeek: settings?.analysisSessionsPerWeek)))
+                                .font(.caption).foregroundStyle(.secondary)
+                            if !program.summary.isEmpty, program.matchesBuiltIn(exercises: exercises) {
+                                Text(program.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
                         Spacer()
@@ -107,10 +111,9 @@ struct ProgramEditorView: View {
                     }
                 }
             } footer: {
-                if !program.summary.isEmpty {
-                    Text(program.summary)
-                }
+                ProgramDescription(program: program, exercises: exercises)
             }
+            ProgramAnalysisSection(program: program, exercises: exercises, settings: settings)
             Section {
                 ForEach(program.orderedDays, id: \.persistentModelID) { day in
                     NavigationLink(value: day) {
@@ -119,6 +122,11 @@ struct ProgramEditorView: View {
                             let names = day.exercises(from: exercises).map(\.name)
                             Text(names.isEmpty ? "No exercises yet" : names.joined(separator: ", "))
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            if !names.isEmpty {
+                                let summary = ProgramAnalysis.summarize(day.planned(from: exercises))
+                                Text("\(Units.count(summary.sets, "set")) · about \(summary.minutes) min")
+                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -238,7 +246,8 @@ struct DayEditorView: View {
                     Label("Add exercises", systemImage: "plus")
                 }
             } header: {
-                Text("Exercises")
+                let summary = ProgramAnalysis.summarize(day.planned(from: exercises))
+                Text(summary.lifts == 0 ? "Exercises" : "Exercises · \(Units.count(summary.sets, "set")) · about \(summary.minutes) min")
             } footer: {
                 Text("Tap an exercise to change its sets, rep range, or plate step. Those settings follow the exercise everywhere it appears. Swipe right to superset it with the next one: one set of each, then the rest.")
             }

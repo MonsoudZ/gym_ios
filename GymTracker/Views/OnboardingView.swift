@@ -116,6 +116,8 @@ struct OnboardingView: View {
                         Text(program.summary).font(.caption).foregroundStyle(.secondary)
                     }
                     Text(splitSummary(program)).font(.caption).foregroundStyle(.secondary)
+                    Text(ProgramAnalysis.headline(program.analysis(exercises: exercises)))
+                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if isActive {

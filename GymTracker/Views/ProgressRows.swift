@@ -138,6 +138,7 @@ struct Sparkline: View {
 
 struct VolumeChart: View {
     var volume: [Muscle: Double]
+    var emptyText = "No completed sessions in the last two weeks."
     /// Height per muscle row, grown with the text size so larger names are not clipped.
     @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 26
 
@@ -150,7 +151,7 @@ struct VolumeChart: View {
 
     var body: some View {
         if rows.isEmpty {
-            Text("No completed sessions in the last two weeks.").foregroundStyle(.secondary)
+            Text(emptyText).foregroundStyle(.secondary)
         } else {
             Chart {
                 ForEach(rows, id: \.muscle) { row in

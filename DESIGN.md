@@ -214,6 +214,32 @@ a built-in resolves exercises by library name first, so a lift the lifter rename
 Each template is just a list of exercises with rep ranges, set counts and increments.
 The engine is the same for all of them, so you can edit freely.
 
+**Live analysis** (`ProgramAnalysis`). A written summary describes a program as shipped and goes
+stale once it is edited, so every program also gets numbers worked out from what it holds now,
+recomputed on every change:
+
+- **Weekly hard sets per muscle**, by the same weighting as the volume tracker (a main mover
+  counts a full set, a helper half), for one run through the days scaled to the lifter's
+  workouts per week (Settings → Training; one per day when unset), against the 10–20 band.
+- **Frequency**: a muscle counts as trained on a day that gives it at least one weighted set;
+  major muscles trained under twice a week are named.
+- **Session length**: 5 minutes of warm-up, 45 seconds per set, the exercise's rest after each;
+  a superset round is its sets back to back, then the longest rest of the round. Rounded to 5.
+- **A headline** for the program list and the onboarding picker ("4 days · about 55–65 min ·
+  under 10 sets a week: rear delts"), the chart and notes in the editor, and sets and minutes
+  on each day.
+- **Suggestions**: for each major muscle under 10 that a lift in the program trains as a
+  main mover, that lift (the one on the most days) gets just enough sets to reach 10, up to
+  five, applied with one tap. A muscle nothing trains directly needs an exercise, which the
+  notes say. The set count belongs to the exercise, so it follows it into other programs, and
+  the editor says so.
+
+"Major" means chest, lats, upper back, side and rear delts, biceps, triceps, quads, hamstrings,
+glutes and calves. Front delts, forearms, lower back and abs get plenty from compound lifts,
+so they show on the chart but are not flagged. A built-in's written summary is shown while the
+program still has the built-in's days and exercises in order; after that, it is labelled as
+describing the original.
+
 **Exercise guide.** Every library exercise has a detail screen: a two-line summary, the
 equipment, four cues, a two-frame stick-figure diagram of the movement (`MovementPattern`;
 48 patterns shared across the 140 exercises) and a front-and-back muscle map shaded by the

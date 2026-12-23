@@ -124,6 +124,31 @@ final class ProgramTests: XCTestCase {
         XCTAssertEqual(program.summary, BuiltInPrograms.upperLower.summary)
     }
 
+    func testTheAnalysisFollowsEditsAndTheDescriptionSaysWhenItNoLongerFits() {
+        let exercises = ExerciseLibrary.all.map { Exercise(spec: $0) }
+        let program = Program.make(from: BuiltInPrograms.upperLower, exercises: exercises)
+        XCTAssertTrue(program.matchesBuiltIn(exercises: exercises))
+        let before = program.analysis(exercises: exercises).weeklySets[.chest] ?? 0
+
+        // One more set of bench, on both upper days: chest goes up by two a week. Set counts
+        // don't make the program differ from its description; the live numbers carry them.
+        let bench = exercises.first { $0.name == "Barbell Bench Press" }!
+        bench.setCount += 1
+        let benchDays = program.orderedDays.filter { $0.exerciseIDs.contains(bench.id) }.count
+        XCTAssertEqual(program.analysis(exercises: exercises).weeklySets[.chest] ?? 0, before + Double(benchDays), accuracy: 1e-9)
+        XCTAssertTrue(program.matchesBuiltIn(exercises: exercises))
+
+        // Dropping an exercise does.
+        program.orderedDays[0].exerciseIDs.removeLast()
+        XCTAssertFalse(program.matchesBuiltIn(exercises: exercises))
+
+        // At three workouts a week, the four days give three quarters of the sets.
+        let four = program.analysis(exercises: exercises)
+        let three = program.analysis(exercises: exercises, sessionsPerWeek: 3)
+        XCTAssertEqual(three.weeklySets[.quads] ?? 0, (four.weeklySets[.quads] ?? 0) * 0.75, accuracy: 1e-9)
+        XCTAssertFalse(Program(name: "Mine").matchesBuiltIn(exercises: exercises), "a program of the lifter's own has no original")
+    }
+
     func testABuiltInsSupersetsComeThroughOnItsDays() throws {
         let exercises = ExerciseLibrary.all.map { Exercise(spec: $0) }
         let builtIn = try XCTUnwrap(BuiltInPrograms.all.first { $0.days.contains { !$0.supersetWithNext.isEmpty } })

@@ -93,3 +93,43 @@ final class ProgramDay {
         return exerciseIDs.compactMap { byID[$0] }
     }
 }
+
+// MARK: - Analysis (DESIGN.md §2.6)
+
+extension ProgramDay {
+    /// The day as the analysis reads it, from the exercises as they stand now.
+    func planned(from all: [Exercise]) -> PlannedDay {
+        let lifts = exercises(from: all).map {
+            PlannedLift(id: $0.id, muscles: $0.muscles, setCount: $0.setCount, restSeconds: $0.restSeconds)
+        }
+        return PlannedDay(name: name, lifts: lifts, supersetLinks: Set(supersetLinks))
+    }
+}
+
+extension Program {
+    func planned(from all: [Exercise]) -> [PlannedDay] { orderedDays.map { $0.planned(from: all) } }
+
+    /// Weekly sets, frequency and session length as the program stands. `sessionsPerWeek` nil
+    /// is one session per day.
+    func analysis(exercises: [Exercise], sessionsPerWeek: Int? = nil) -> ProgramAnalysis.Result {
+        ProgramAnalysis.analyze(planned(from: exercises), sessionsPerWeek: sessionsPerWeek)
+    }
+
+    /// Whether it still has its built-in's days and exercises in order, so the written summary
+    /// still describes it. Set counts and rests may differ: the live numbers show those.
+    func matchesBuiltIn(exercises: [Exercise]) -> Bool {
+        guard let builtIn = BuiltInPrograms.named(name) else { return false }
+        let days = orderedDays
+        guard days.count == builtIn.days.count else { return false }
+        return zip(days, builtIn.days).allSatisfy { day, original in
+            day.name == original.name
+                && day.exercises(from: exercises).map { $0.librarySpecName ?? $0.name } == original.exerciseNames
+        }
+    }
+}
+
+extension UserSettings {
+    /// The sessions a week a program's numbers are counted at: the lifter's own target, or
+    /// nil for one per program day.
+    var analysisSessionsPerWeek: Int? { weeklySessionTarget > 0 ? weeklySessionTarget : nil }
+}
