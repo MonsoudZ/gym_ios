@@ -77,10 +77,13 @@ private struct SettingsForm: View {
                 page("Health", icon: "heart.fill", tint: .pink, value: healthValue) {
                     HealthSection(settings: settings)
                 }
-                page("Data and backup", icon: "externaldrive.fill", tint: .gray,
-                     value: settings.autoBackupEnabled ? "Weekly" : "Off") {
-                    DataSection()
-                    BackupSection(settings: settings)
+                NavigationLink {
+                    DataAndBackupPage(settings: settings)
+                        .navigationTitle("Data and backup")
+                        .navigationBarTitleDisplayMode(.inline)
+                } label: {
+                    rowLabel("Data and backup", icon: "externaldrive.fill", tint: .gray,
+                             value: settings.autoBackupEnabled ? "Weekly" : "Off")
                 }
             }
         }
@@ -93,11 +96,15 @@ private struct SettingsForm: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
         } label: {
-            LabeledContent {
-                if let value { Text(value).monospacedDigit() }
-            } label: {
-                Label { Text(title) } icon: { SettingsIcon(icon, tint: tint) }
-            }
+            rowLabel(title, icon: icon, tint: tint, value: value)
+        }
+    }
+
+    private func rowLabel(_ title: String, icon: String, tint: Color, value: String?) -> some View {
+        LabeledContent {
+            if let value { Text(value).monospacedDigit() }
+        } label: {
+            Label { Text(title) } icon: { SettingsIcon(icon, tint: tint) }
         }
     }
 

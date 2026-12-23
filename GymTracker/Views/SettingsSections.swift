@@ -314,13 +314,27 @@ struct ProfileSection: View {
     }
 }
 
-/// Export, imports and restore.
-struct DataSection: View {
+/// Export, imports and restore, then the weekly backup. A page of its own, not a section: the
+/// share sheet and the error alert have to hang off the form, since a sheet attached to a row
+/// or section inside a list is not reliably presented.
+struct DataAndBackupPage: View {
+    @Bindable var settings: UserSettings
     @Environment(\.modelContext) private var context
     @State private var exportFiles: ExportFiles?
     @State private var exportError: String?
 
     var body: some View {
+        Form {
+            dataSection
+            BackupSection(settings: settings)
+        }
+        .sheet(item: $exportFiles) { files in
+            ShareSheet(items: files.urls)
+        }
+        .errorAlert("Export failed", message: $exportError)
+    }
+
+    private var dataSection: some View {
         Section {
             Button("Export to CSV", systemImage: "square.and.arrow.up") { export() }
             NavigationLink("Import from Strong or Hevy") { WorkoutImportView() }
@@ -331,10 +345,6 @@ struct DataSection: View {
         } footer: {
             Text("Everything as CSV files, plus setup.json for programs, goals and settings. They restore into this app, so an export is also a backup.")
         }
-        .sheet(item: $exportFiles) { files in
-            ShareSheet(items: files.urls)
-        }
-        .errorAlert("Export failed", message: $exportError)
     }
 
     private func export() {
