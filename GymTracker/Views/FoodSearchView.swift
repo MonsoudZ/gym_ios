@@ -304,7 +304,14 @@ struct LogFoodView: View {
                 } header: {
                     Text("This amount")
                 } footer: {
-                    if let note = NutritionFactsRows.unknownNote(detail) { Text(note) }
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let fromMacros = draft.macroEnergyMismatch {
+                            Label("Listed at \(Units.number(draft.kcalPer100g, maxFraction: 0)) kcal per 100 g, but its protein, carbs and fat add up to \(Units.number(fromMacros, maxFraction: 0)). The listing may have a typo: check the package before logging. (Drinks with alcohol differ for a real reason.)",
+                                  systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.orange)
+                        }
+                        if let note = NutritionFactsRows.unknownNote(detail) { Text(note) }
+                    }
                 }
             }
             .navigationTitle("Log food")

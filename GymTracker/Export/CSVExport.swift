@@ -79,13 +79,15 @@ enum CSVExport {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    static let adjustmentsHeader = ["date", "kcal", "trend_rate_pct_per_week", "goal_rate_pct_per_week", "cumulative_kcal", "note"]
+    /// target_kcal is the calorie target the check set; blank for checks from before targets were held.
+    static let adjustmentsHeader = ["date", "kcal", "trend_rate_pct_per_week", "goal_rate_pct_per_week", "cumulative_kcal", "note", "target_kcal"]
 
     static func adjustments(_ entries: [AdjustmentEntry]) -> String {
         var lines = [line(adjustmentsHeader)]
         for entry in entries.sorted(by: { $0.date < $1.date }) {
             lines.append(line([iso(entry.date), String(entry.kcal), number(entry.trendRatePercentPerWeek),
-                               number(entry.goalRatePercentPerWeek), number(entry.cumulativeKcalAfter), entry.note ?? ""]))
+                               number(entry.goalRatePercentPerWeek), number(entry.cumulativeKcalAfter), entry.note ?? "",
+                               entry.targetKcalAfter.map(number) ?? ""]))
         }
         return lines.joined(separator: "\n") + "\n"
     }

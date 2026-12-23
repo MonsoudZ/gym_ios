@@ -59,6 +59,30 @@ final class UnitsAndFoodTests: XCTestCase {
         XCTAssertEqual(draft.kcalPer100g, 389)
         XCTAssertEqual(draft.proteinPer100g, 16.9)
         XCTAssertEqual(draft.servingGrams, 40)
+        XCTAssertNil(draft.detailPer100g.sodiumMg, "neither sodium nor salt given: unknown")
+        XCTAssertNil(draft.macroEnergyMismatch, "389 listed, 395 from the macros")
+    }
+
+    func testOpenFoodFactsDetailNutrientsAndSaltOnlyLabels() throws {
+        let json = """
+        {"status":1,"product":{"code":"1","product_name":"Crisps",
+          "nutriments":{"energy-kcal_100g":530,"proteins_100g":6,"carbohydrates_100g":53,"fat_100g":32,
+                        "sugars_100g":0.5,"saturated-fat_100g":2.6,"salt_100g":1.25,"potassium_100g":1.2}}}
+        """
+        let draft = try XCTUnwrap(JSONDecoder().decode(OpenFoodFactsClient.ProductResponse.self, from: Data(json.utf8)).product?.draft)
+        XCTAssertEqual(draft.detailPer100g.sugar, 0.5)
+        XCTAssertEqual(draft.detailPer100g.saturatedFat, 2.6)
+        XCTAssertEqual(draft.detailPer100g.sodiumMg ?? 0, 500, accuracy: 0.001, "1.25 g salt is 0.5 g sodium")
+        XCTAssertEqual(draft.detailPer100g.potassiumMg ?? 0, 1200, accuracy: 0.001)
+        XCTAssertNil(draft.detailPer100g.cholesterolMg)
+    }
+
+    func testMacroEnergyMismatchFlagsASlippedDigit() {
+        // 1 g protein, 6 g carbs, 0.3 g fat is ~31 kcal; a listing of 310 is a decimal slip.
+        let typo = FoodDraft(name: "Yogurt", kcalPer100g: 310, proteinPer100g: 1, carbsPer100g: 6, fatPer100g: 0.3)
+        XCTAssertEqual(typo.macroEnergyMismatch ?? 0, 30.7, accuracy: 0.01)
+        let fine = FoodDraft(name: "Yogurt", kcalPer100g: 33, proteinPer100g: 1, carbsPer100g: 6, fatPer100g: 0.3)
+        XCTAssertNil(fine.macroEnergyMismatch, "within 25 kcal")
     }
 
     func testProductWithoutEnergyIsDropped() throws {

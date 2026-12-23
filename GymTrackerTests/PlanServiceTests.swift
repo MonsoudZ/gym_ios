@@ -333,11 +333,15 @@ final class PlanServiceTests: XCTestCase {
         let settings = UserSettings()
         settings.goalRatePercentPerWeek = -0.5
         context.insert(settings)
-        let first = settings.applyAdjustment(Adjustment(kcal: -100, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(5, hour: 9))
-        let second = settings.applyAdjustment(Adjustment(kcal: 100, note: "note"), trendRatePercentPerWeek: -0.9, in: context, on: october(12, hour: 9))
+        let first = settings.applyAdjustment(Adjustment(kcal: -100, note: nil), fromTargetKcal: 2300, trendRatePercentPerWeek: -0.1, in: context, on: october(5, hour: 9))
+        let second = settings.applyAdjustment(Adjustment(kcal: 100, note: "note"), fromTargetKcal: 2200, trendRatePercentPerWeek: -0.9, in: context, on: october(12, hour: 9))
         context.saveOrLog()
 
         XCTAssertEqual(settings.cumulativeAdjustmentKcal, 0)
+        XCTAssertEqual(first.targetKcalAfter, 2200)
+        XCTAssertNil(first.previousHeldTargetKcal, "the first check replaced the formula estimate")
+        XCTAssertEqual(second.previousHeldTargetKcal, 2200)
+        XCTAssertEqual(settings.heldTargetKcal, 2300)
         XCTAssertEqual(settings.lastAdjustmentDate, october(12, hour: 9))
         XCTAssertEqual(first.cumulativeKcalAfter, -100)
         XCTAssertEqual(second.cumulativeKcalAfter, 0)
@@ -352,14 +356,15 @@ final class PlanServiceTests: XCTestCase {
         let context = try makeContext()
         let settings = UserSettings()
         context.insert(settings)
-        settings.applyAdjustment(Adjustment(kcal: -100, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(5, hour: 9))
-        let mistaken = settings.applyAdjustment(Adjustment(kcal: -150, note: nil), trendRatePercentPerWeek: -0.1, in: context, on: october(12, hour: 9))
+        settings.applyAdjustment(Adjustment(kcal: -100, note: nil), fromTargetKcal: 2300, trendRatePercentPerWeek: -0.1, in: context, on: october(5, hour: 9))
+        let mistaken = settings.applyAdjustment(Adjustment(kcal: -150, note: nil), fromTargetKcal: 2200, trendRatePercentPerWeek: -0.1, in: context, on: october(12, hour: 9))
         context.saveOrLog()
 
         settings.undoAdjustment(mistaken, in: context)
         context.saveOrLog()
 
         XCTAssertEqual(settings.cumulativeAdjustmentKcal, -100)
+        XCTAssertEqual(settings.heldTargetKcal, 2200, "the target goes back to the one before")
         XCTAssertEqual(settings.lastAdjustmentDate, october(5, hour: 9), "so the same check is due again")
         XCTAssertEqual(try context.fetch(FetchDescriptor<AdjustmentEntry>()).map(\.kcal), [-100])
     }

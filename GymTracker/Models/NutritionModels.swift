@@ -96,9 +96,17 @@ final class UserSettings {
     var activityFactor: Double
     var assumedWeightKg: Double
 
-    // Weekly adjustment state.
+    // Weekly check state.
+    /// The calorie target set by the last weekly check, held until the next one (DESIGN.md §3.3).
+    /// Nil while the target is still the formula estimate.
+    var heldTargetKcal: Double? = nil
+    /// The sum of every applied check's change. History only: the target no longer adds it.
     var cumulativeAdjustmentKcal: Double
     var lastAdjustmentDate: Date?
+    /// Days (start of day) the lifter marked as not fully logged, left out of the expenditure
+    /// estimate, and days far under the usual intake they marked as counted after all.
+    var incompleteIntakeDays: [Date] = []
+    var countedIntakeDays: [Date] = []
     var createdAt: Date
     /// Set when the first-run questions have been answered or skipped. Existing installs get
     /// `true` through migration, so only a fresh install sees onboarding.

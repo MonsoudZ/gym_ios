@@ -223,12 +223,25 @@ struct GoalSection: View {
         NutritionEngine.trend(weights.map { DatedValue(date: $0.date, value: $0.kg) }).last?.value ?? settings.assumedWeightKg
     }
 
+    private var proteinReferenceKg: Double {
+        NutritionEngine.proteinReferenceKg(bodyweightKg: currentWeightKg, heightCm: settings.heightCm)
+    }
+
+    /// A held target moves with the goal: the old rate's offset comes off and the new one goes on,
+    /// so the measured part of it stays. A formula target recomputes on its own.
+    private func shiftHeldTarget(toRate rate: Double) {
+        guard let held = settings.heldTargetKcal else { return }
+        let offset = { (r: Double) in NutritionEngine.dailyGoalOffsetKcal(ratePercentPerWeek: r, bodyweightKg: currentWeightKg) }
+        settings.heldTargetKcal = held - offset(settings.goalRatePercentPerWeek) + offset(rate)
+    }
+
     var body: some View {
         Section {
             // In the setter, not an onChange, like Units and Rep ranges: a restore also sets the
             // goal, and must keep the rate, adjustment and protein it restored with it.
             Picker("Goal", selection: Binding(get: { settings.goal }, set: { goal in
                 guard goal != settings.goal else { return }
+                shiftHeldTarget(toRate: goal.defaultRatePercentPerWeek)
                 settings.goal = goal
                 settings.goalRatePercentPerWeek = goal.defaultRatePercentPerWeek
                 settings.cumulativeAdjustmentKcal = 0
@@ -245,6 +258,7 @@ struct GoalSection: View {
                     // waits a week, rather than judging last week's trend by the new rate.
                     Slider(value: Binding(get: { settings.goalRatePercentPerWeek }, set: { rate in
                         guard rate != settings.goalRatePercentPerWeek else { return }
+                        shiftHeldTarget(toRate: rate)
                         settings.goalRatePercentPerWeek = rate
                         settings.lastAdjustmentDate = .now
                     }), in: range, step: 0.05)
@@ -262,9 +276,13 @@ struct GoalSection: View {
                 HStack {
                     Text("Protein")
                     Spacer()
-                    Text("\(Units.number(settings.proteinPerKg)) g/kg · \(Units.number(settings.proteinPerKg * currentWeightKg, maxFraction: 0)) g")
+                    Text("\(Units.number(settings.proteinPerKg)) g/kg · \(Units.number(settings.proteinPerKg * proteinReferenceKg, maxFraction: 0)) g")
                         .monospacedDigit().foregroundStyle(.secondary)
                 }
+            }
+            if proteinReferenceKg < currentWeightKg - 0.05 {
+                Text("Counted per kg of \(Units.weight(proteinReferenceKg, metric: settings.usesMetric)): your weight up to a BMI of 27 for your height. Protein needs follow lean mass, so per kg of total weight overshoots.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             if settings.proteinPerKgOverride != nil {
                 Button("Use the evidence-based default (\(Units.number(settings.goal.proteinPerKg)) g/kg)") {

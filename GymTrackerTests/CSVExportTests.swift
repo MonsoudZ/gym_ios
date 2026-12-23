@@ -115,6 +115,9 @@ final class CSVExportTests: XCTestCase {
         let adjustment = AdjustmentEntry(date: Date(timeIntervalSince1970: 1_761_700_000), kcal: -100, trendRatePercentPerWeek: -0.2,
                                          goalRatePercentPerWeek: -0.5, cumulativeKcalAfter: -100, note: nil)
         let adjustments = CSVExport.adjustments([adjustment]).split(separator: "\n")
-        XCTAssertEqual(adjustments[1], "2025-10-29T01:06:40.000Z,-100,-0.2,-0.5,-100,")
+        XCTAssertEqual(adjustments[0], "date,kcal,trend_rate_pct_per_week,goal_rate_pct_per_week,cumulative_kcal,note,target_kcal")
+        XCTAssertEqual(adjustments[1], "2025-10-29T01:06:40.000Z,-100,-0.2,-0.5,-100,,")
+        adjustment.targetKcalAfter = 2350
+        XCTAssertEqual(CSVExport.adjustments([adjustment]).split(separator: "\n")[1], "2025-10-29T01:06:40.000Z,-100,-0.2,-0.5,-100,,2350")
     }
 }

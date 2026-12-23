@@ -116,30 +116,43 @@ final class NutritionEngineTests: XCTestCase {
         XCTAssertEqual(value, 1780 * 1.5, accuracy: 0.001)
     }
 
-    func testWeeklyAdjustmentTable() {
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.4, goalRatePercentPerWeek: -0.5).kcal, 0)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.2, goalRatePercentPerWeek: -0.5).kcal, -100)  // losing too slowly
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.8, goalRatePercentPerWeek: -0.5).kcal, 100)   // losing too fast
-        let large = NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: 0.3, goalRatePercentPerWeek: -0.5)
-        XCTAssertEqual(large.kcal, -150)
-        XCTAssertNotNil(large.note)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: 0.6, goalRatePercentPerWeek: 0.25).kcal, -100)   // gaining too fast
+    func testWeeklyCheckMovesTheTargetToTheMeasurement() {
+        // Within 50 kcal holds; up to 150 moves the whole way; beyond, 150 with a note.
+        XCTAssertEqual(NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 2040, firstMeasured: false).kcal, 0)
+        XCTAssertEqual(NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 1960, firstMeasured: false).kcal, 0)
+        let small = NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 1880, firstMeasured: false)
+        XCTAssertEqual(small.kcal, -120)
+        XCTAssertNil(small.note)
+        XCTAssertEqual(NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 2150, firstMeasured: false).kcal, 150)
+        let capped = NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 2420, firstMeasured: false)
+        XCTAssertEqual(capped.kcal, 150)
+        XCTAssertNotNil(capped.note)
+        XCTAssertEqual(NutritionEngine.weeklyTargetChange(currentTargetKcal: 2000, measuredTargetKcal: 1500, firstMeasured: false).kcal, -150)
     }
 
-    func testAdjustmentBandEdges() {
-        // Exactly 0.15 off holds; just past it steps 100. Exactly 0.5 off is still 100 with no
-        // note; past it is 150 with the logging note. Both signs.
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.35, goalRatePercentPerWeek: -0.5).kcal, 0)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.65, goalRatePercentPerWeek: -0.5).kcal, 0)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.34, goalRatePercentPerWeek: -0.5).kcal, -100)
-        let atHalf = NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: 0, goalRatePercentPerWeek: -0.5)
-        XCTAssertEqual(atHalf.kcal, -100)
-        XCTAssertNil(atHalf.note)
-        let pastHalf = NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: 0.01, goalRatePercentPerWeek: -0.5)
-        XCTAssertEqual(pastHalf.kcal, -150)
-        XCTAssertNotNil(pastHalf.note)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: 0.4, goalRatePercentPerWeek: 0.25).kcal, 0)
-        XCTAssertEqual(NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: -0.3, goalRatePercentPerWeek: 0.25).kcal, 150)
+    func testFirstMeasurementReplacesTheFormulaInOneStep() {
+        let first = NutritionEngine.weeklyTargetChange(currentTargetKcal: 2300, measuredTargetKcal: 2710, firstMeasured: true)
+        XCTAssertEqual(first.kcal, 410)
+        XCTAssertNotNil(first.note)
+        XCTAssertEqual(NutritionEngine.weeklyTargetChange(currentTargetKcal: 2300, measuredTargetKcal: 2320, firstMeasured: true).kcal, 0)
+    }
+
+    func testPartlyLoggedDaysAreFarUnderTheMedian() {
+        var intake = (1...10).map { DatedValue(date: day(-$0), value: 2400) }
+        intake[3].value = 1100   // a forgotten dinner and more
+        intake[5].value = 1300   // above half of 2400: a light day, kept
+        XCTAssertEqual(NutritionEngine.partialDays(intake), [day(-4)])
+        XCTAssertTrue(NutritionEngine.partialDays(Array(intake.prefix(6))).isEmpty, "too few days to judge")
+    }
+
+    func testProteinReferenceCapsAtBMI27() {
+        // 180 cm: 27 × 1.8² = 87.48 kg.
+        XCTAssertEqual(NutritionEngine.proteinReferenceKg(bodyweightKg: 110, heightCm: 180), 87.48, accuracy: 0.001)
+        XCTAssertEqual(NutritionEngine.proteinReferenceKg(bodyweightKg: 80, heightCm: 180), 80)
+        XCTAssertEqual(NutritionEngine.proteinReferenceKg(bodyweightKg: 80, heightCm: 0), 80)
+        let m = NutritionEngine.macros(kcal: 2400, bodyweightKg: 110, proteinPerKg: 2.2, proteinReferenceKg: 87.48)
+        XCTAssertEqual(m.protein, 192.456, accuracy: 0.001)
+        XCTAssertEqual(m.fat, max(0.7 * 110, 0.25 * 2400 / 9), accuracy: 0.001, "the fat floor stays on bodyweight")
     }
 
     func testMacrosForACut() {

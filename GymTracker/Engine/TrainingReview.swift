@@ -228,7 +228,7 @@ nonisolated struct TrainingReview: Hashable, Sendable {
                                     text: "Protein averaged \(Units.number(food.averageProtein, maxFraction: 0)) g a day against \(Units.number(food.proteinTarget, maxFraction: 0)) g (\(Units.number(food.proteinFraction * 100, maxFraction: 0))%). For building muscle it is the nutrition number that matters most."))
         }
 
-        if let rate = review.bodyweightRate, abs(rate - review.goalRate) > NutritionEngine.holdBandPercent {
+        if let rate = review.bodyweightRate, abs(rate - review.goalRate) > NutritionEngine.offPaceBandPercent {
             notes.append(ReviewNote(kind: .bodyweight,
                                     text: "Bodyweight trend is \(signed(rate))%/week, \(rate > review.goalRate ? "above" : "below") the \(signed(review.goalRate))% goal. The weekly check on the Nutrition tab adjusts calories for it."))
         }

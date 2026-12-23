@@ -29,7 +29,9 @@ final class SetupSnapshotTests: XCTestCase {
     func testPlatesRoundTripAndOlderFilesHaveNone() throws {
         var original = snapshot(exercises: [exercise("Bench")])
         original.settings.missingPoundPlates = "2.5,35.0"
+        original.settings.heldTargetKcal = 2450
         XCTAssertEqual(try SetupSnapshot.decode(original.encoded()).settings.missingPoundPlates, "2.5,35.0")
+        XCTAssertEqual(try SetupSnapshot.decode(original.encoded()).settings.heldTargetKcal, 2450)
 
         // A file from before the plate line: the keys are absent, not empty.
         let plain = snapshot(exercises: [exercise("Bench")])
@@ -41,6 +43,7 @@ final class SetupSnapshotTests: XCTestCase {
         let old = try SetupSnapshot.decode(JSONSerialization.data(withJSONObject: json))
         XCTAssertNil(old.settings.missingPoundPlates)
         XCTAssertNil(old.settings.missingKilogramPlates)
+        XCTAssertNil(old.settings.heldTargetKcal)
     }
 
     func testRefusesFilesItCannotRead() {

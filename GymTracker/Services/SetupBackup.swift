@@ -32,7 +32,8 @@ enum SetupBackup {
                 isMale: settings.isMale, activityFactor: settings.activityFactor, assumedWeightKg: settings.assumedWeightKg,
                 cumulativeAdjustmentKcal: settings.cumulativeAdjustmentKcal, lastAdjustmentDate: settings.lastAdjustmentDate,
                 weeklySessionTarget: settings.weeklySessionTarget, autoBackupEnabled: settings.autoBackupEnabled,
-                missingPoundPlates: settings.missingPoundPlatesRaw, missingKilogramPlates: settings.missingKilogramPlatesRaw))
+                missingPoundPlates: settings.missingPoundPlatesRaw, missingKilogramPlates: settings.missingKilogramPlatesRaw,
+                heldTargetKcal: settings.heldTargetKcal))
     }
 
     static func plan(_ snapshot: SetupSnapshot, context: ModelContext) -> SetupRestorePlan {
@@ -141,6 +142,7 @@ enum SetupBackup {
             settings.autoBackupEnabled = s.autoBackupEnabled
             if let plates = s.missingPoundPlates { settings.missingPoundPlatesRaw = plates }
             if let plates = s.missingKilogramPlates { settings.missingKilogramPlatesRaw = plates }
+            settings.heldTargetKcal = s.heldTargetKcal
             settings.hasCompletedOnboarding = true
             if let name = snapshot.activeProgram, let active = programs.first(where: { $0.name == name }) {
                 settings.activeProgramID = active.id

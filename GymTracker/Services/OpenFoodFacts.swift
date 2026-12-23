@@ -95,11 +95,12 @@ nonisolated struct OpenFoodFactsClient: Sendable {
     }
 
     /// The detail nutrients Open Food Facts gives per 100 g. Sodium, cholesterol and potassium
-    /// come in grams there; the app keeps them in mg. A key that is absent stays unknown.
+    /// come in grams there; the app keeps them in mg. Many labels (all EU ones) give salt rather
+    /// than sodium: salt is 2.5 × sodium by weight. A key that is absent stays unknown.
     static func detail(_ value: (String) -> Double?) -> NutrientDetail {
         NutrientDetail(sugar: value("sugars_100g"),
                        saturatedFat: value("saturated-fat_100g"),
-                       sodiumMg: value("sodium_100g").map { $0 * 1000 },
+                       sodiumMg: (value("sodium_100g") ?? value("salt_100g").map { $0 / 2.5 }).map { $0 * 1000 },
                        cholesterolMg: value("cholesterol_100g").map { $0 * 1000 },
                        potassiumMg: value("potassium_100g").map { $0 * 1000 })
     }

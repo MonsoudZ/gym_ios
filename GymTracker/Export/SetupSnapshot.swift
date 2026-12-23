@@ -64,6 +64,9 @@ nonisolated struct SetupSnapshot: Codable, Equatable, Sendable {
         /// Optional: files written before the plate line have neither.
         var missingPoundPlates: String? = nil
         var missingKilogramPlates: String? = nil
+        /// The weekly check's held calorie target. Absent from older files: the target is then
+        /// the formula estimate until the next check.
+        var heldTargetKcal: Double? = nil
     }
 
     func encoded() throws -> Data {

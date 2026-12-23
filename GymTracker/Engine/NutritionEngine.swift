@@ -81,10 +81,10 @@ nonisolated enum NutritionEngine {
     static let windowDays = 14
     static let minimumLoggedDays = 4
     static let mediumConfidenceDays = 10
-    static let holdBandPercent = 0.15
-    static let largeBandPercent = 0.5
-    static let smallStepKcal = 100
     static let largeStepKcal = 150
+    /// How far (%/week) the trend may sit from the goal rate before the weekly review mentions it.
+    /// About the noise of a week's trend with daily weigh-ins: closer than this is on pace.
+    static let offPaceBandPercent = 0.15
     static let fibrePer1000Kcal = 14.0
     static let defaultFatFloorPerKg = 0.7
     static let defaultFatFraction = 0.25
@@ -185,23 +185,71 @@ nonisolated enum NutritionEngine {
         ratePercentPerWeek / 100 * bodyweightKg * kcalPerKg / 7
     }
 
-    // MARK: Weekly adjustment
+    // MARK: Weekly check
 
-    static func weeklyAdjustment(trendRatePercentPerWeek trendRate: Double, goalRatePercentPerWeek goalRate: Double) -> Adjustment {
-        let diff = trendRate - goalRate   // positive: heavier than goal path
-        // A hair of tolerance so a difference that is 0.15 on paper (−0.35 against −0.5) is not
-        // 0.15000000000000002 in binary and pushed out of the hold band.
-        let magnitude = abs(diff) - 1e-9
-        if magnitude <= holdBandPercent { return Adjustment(kcal: 0, note: nil) }
-        let step = magnitude > largeBandPercent ? largeStepKcal : smallStepKcal
-        let note = magnitude > largeBandPercent ? "Trend is well off the goal. Check logging accuracy before trusting this." : nil
-        return Adjustment(kcal: diff > 0 ? -step : step, note: note)
+    /// A change smaller than this is not worth asking about: the week holds.
+    static let holdBandKcal = 50.0
+
+    /// The weekly check (DESIGN.md §3.3): move the held target to measured expenditure plus the
+    /// goal's offset, at most `largeStepKcal` in one week. The measured expenditure already
+    /// corrects itself when the scale disagrees with the food log, so the check moves the target
+    /// *to* that number rather than nudging a running total on top of it, which corrected the
+    /// same miss twice and made the target swing.
+    ///
+    /// `firstMeasured` is the switch from the formula estimate to the first full measurement:
+    /// that one is not capped, because 14 logged days measure expenditure far better than a
+    /// formula that is often a few hundred calories off for one person.
+    static func weeklyTargetChange(currentTargetKcal current: Double, measuredTargetKcal measured: Double,
+                                   firstMeasured: Bool) -> Adjustment {
+        let delta = measured - current
+        if abs(delta) < holdBandKcal { return Adjustment(kcal: 0, note: nil) }
+        if firstMeasured {
+            return Adjustment(kcal: Int(delta.rounded()), note: "Switches from the formula estimate to the expenditure measured from your log and weigh-ins.")
+        }
+        let cap = Double(largeStepKcal)
+        guard abs(delta) > cap else { return Adjustment(kcal: Int(delta.rounded()), note: nil) }
+        let step = delta > 0 ? largeStepKcal : -largeStepKcal
+        let note = "Measured expenditure points \(Int(abs(delta).rounded())) kcal \(delta > 0 ? "higher" : "lower"); one week moves \(largeStepKcal) at most, and the rest follows if it holds."
+        return Adjustment(kcal: step, note: note)
+    }
+
+    // MARK: Partly logged days
+
+    /// Days logged far below the lifter's usual intake: under `partialDayFraction` of the median
+    /// logged day. A forgotten dinner would otherwise read as eating less and so burning less,
+    /// pulling the target down. Leaving the day out assumes it was eaten like the others, which
+    /// is what a half-logged day most likely was. Needs `minimumDaysForPartial` days to judge.
+    static let partialDayFraction = 0.5
+    static let minimumDaysForPartial = 7
+
+    static func partialDays(_ intake: [DatedValue]) -> Set<Date> {
+        guard intake.count >= minimumDaysForPartial else { return [] }
+        let sorted = intake.map(\.value).sorted()
+        let mid = sorted.count / 2
+        let median = sorted.count.isMultiple(of: 2) ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid]
+        guard median > 0 else { return [] }
+        return Set(intake.filter { $0.value < partialDayFraction * median }.map(\.date))
     }
 
     // MARK: Macros
 
-    static func macros(kcal: Double, bodyweightKg: Double, proteinPerKg: Double, fatFloorPerKg: Double = defaultFatFloorPerKg) -> Macros {
-        let protein = proteinPerKg * bodyweightKg
+    /// The weight protein is counted per kg of: bodyweight, up to the weight at a BMI of
+    /// `proteinReferenceBMI` for the lifter's height. Protein needs follow lean mass, so g/kg of
+    /// total weight overshoots with more body fat (110 kg at 2.2 g/kg is 242 g); 27 rather than
+    /// 25 leaves room for a muscular lifter, whose BMI runs high on muscle. No height, no cap.
+    static let proteinReferenceBMI = 27.0
+
+    static func proteinReferenceKg(bodyweightKg: Double, heightCm: Double) -> Double {
+        guard heightCm > 0 else { return bodyweightKg }
+        let metres = heightCm / 100
+        return min(bodyweightKg, proteinReferenceBMI * metres * metres)
+    }
+
+    /// `proteinReferenceKg` is what protein is counted against (default: bodyweight); the fat
+    /// floor stays on bodyweight.
+    static func macros(kcal: Double, bodyweightKg: Double, proteinPerKg: Double, fatFloorPerKg: Double = defaultFatFloorPerKg,
+                       proteinReferenceKg: Double? = nil) -> Macros {
+        let protein = proteinPerKg * (proteinReferenceKg ?? bodyweightKg)
         let fat = max(fatFloorPerKg * bodyweightKg, defaultFatFraction * kcal / 9)
         let carbs = max(0, (kcal - 4 * protein - 9 * fat) / 4)
         let fibre = fibrePer1000Kcal * kcal / 1000

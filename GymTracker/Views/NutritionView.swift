@@ -118,7 +118,7 @@ struct NutritionView: View {
         } footer: {
             Text("Target \(Units.number(snap.targetKcal, maxFraction: 0)) kcal. " + (snap.isProvisional
                  ? NutritionSnapshot.provisionalNote
-                 : "Adaptive: measured expenditure \(Units.number(snap.baseKcal, maxFraction: 0)) kcal, \(settings.goal.label.lowercased()) at \(Units.percent(settings.goalRatePercentPerWeek))/week."))
+                 : "Set by the weekly check from measured expenditure, \(settings.goal.label.lowercased()) at \(Units.percent(settings.goalRatePercentPerWeek))/week. It holds until the next check."))
         }
     }
 
@@ -131,8 +131,8 @@ struct NutritionView: View {
             Section {
                 HStack {
                     Text(applied.kcal == 0
-                         ? "Calories held for the week."
-                         : "Applied \(Units.signed(Double(applied.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day.")
+                         ? "Target held at \(Units.number(applied.targetKcalAfter ?? snap.targetKcal, maxFraction: 0)) kcal for the week."
+                         : "Target now \(Units.number(applied.targetKcalAfter ?? snap.targetKcal, maxFraction: 0)) kcal (\(Units.signed(Double(applied.kcal)) { Units.number($0, maxFraction: 0) })).")
                     Spacer()
                     Button("Undo") {
                         settings.undoAdjustment(applied, in: context)
@@ -145,11 +145,21 @@ struct NutritionView: View {
         } else if let adj = snap.suggestedAdjustment {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(adj.kcal == 0 ? "Hold calories" : "\(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }) kcal a day")
+                    let newTarget = snap.targetKcal + Double(adj.kcal)
+                    Text(adj.kcal == 0
+                         ? "Hold at \(Units.number(snap.targetKcal, maxFraction: 0)) kcal"
+                         : "\(Units.number(newTarget, maxFraction: 0)) kcal a day (\(Units.signed(Double(adj.kcal)) { Units.number($0, maxFraction: 0) }))")
                         .font(.headline)
+                    if let measured = snap.measuredTargetKcal {
+                        Text(settings.goalRatePercentPerWeek == 0
+                             ? "Measured expenditure: \(Units.number(measured, maxFraction: 0)) kcal a day."
+                             : "Measured expenditure \(Units.number(snap.baseKcal, maxFraction: 0)) kcal, \(Units.signed(measured - snap.baseKcal) { Units.number($0, maxFraction: 0) }) for your goal: \(Units.number(measured, maxFraction: 0)) kcal.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     if let note = adj.note { Text(note).font(.caption).foregroundStyle(.secondary) }
-                    Button("Apply and start next week") {
-                        settings.applyAdjustment(adj, trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
+                    Button(adj.kcal == 0 ? "Hold and start next week" : "Apply and start next week") {
+                        settings.applyAdjustment(adj, fromTargetKcal: snap.targetKcal,
+                                                 trendRatePercentPerWeek: snap.trendRatePercentPerWeek ?? 0, in: context)
                         context.saveOrLog()
                     }
                     .buttonStyle(.borderedProminent)
@@ -174,6 +184,11 @@ struct NutritionView: View {
             if let rate = snap.trendRatePercentPerWeek {
                 LabeledContent("Trend rate") { Text("\(Units.percent(rate))/week vs goal \(Units.percent(settings.goalRatePercentPerWeek))").monospacedDigit() }
             }
+            let recentExcluded = snap.excludedDays.filter { NutritionEngine.daysBetween($0, .now) <= 28 }
+            if !recentExcluded.isEmpty {
+                Text("\(recentExcluded.count) day\(recentExcluded.count == 1 ? "" : "s") in the last four weeks left out as not fully logged. Each is treated as an ordinary day rather than a day you ate little; change it under that day's food.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if !adjustments.isEmpty {
                 adjustmentHistory(settings: settings)
             }
@@ -193,14 +208,14 @@ struct NutritionView: View {
                             .monospacedDigit()
                             .foregroundStyle(entry.kcal == 0 ? .secondary : .primary)
                     }
-                    Text("Trend \(Units.percent(entry.trendRatePercentPerWeek))/week vs goal \(Units.percent(entry.goalRatePercentPerWeek)) · total \(Units.signed(entry.cumulativeKcalAfter) { Units.number($0, maxFraction: 0) }) kcal")
+                    Text("Trend \(Units.percent(entry.trendRatePercentPerWeek))/week vs goal \(Units.percent(entry.goalRatePercentPerWeek))"
+                         + (entry.targetKcalAfter.map { " · target \(Units.number($0, maxFraction: 0)) kcal" } ?? ""))
                         .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
             }
         } label: {
             LabeledContent("Past checks") {
-                Text("\(adjustments.count) · total \(Units.signed(settings.cumulativeAdjustmentKcal) { Units.number($0, maxFraction: 0) }) kcal")
-                    .monospacedDigit()
+                Text("\(adjustments.count)").monospacedDigit()
             }
         }
     }
@@ -341,6 +356,7 @@ struct NutritionView: View {
                 LogReminders.refresh(context: context)
             }
             if !entries.isEmpty {
+                fullyLoggedToggle(snap, settings: settings)
                 NavigationLink {
                     DayNutritionView(dayLabel: shownDayLabel, entries: entries, targets: snap.macros,
                                      kcalTarget: snap.targetKcal, isMale: settings.isMale)
@@ -353,6 +369,35 @@ struct NutritionView: View {
             }
         } header: {
             Text("Food")
+        }
+    }
+
+    /// Whether the shown day counts toward the expenditure estimate (DESIGN.md §3.2). A day far
+    /// under the usual intake is left out on its own; the toggle can count it back in, and any
+    /// day can be marked as not fully logged.
+    private func fullyLoggedToggle(_ snap: NutritionSnapshot, settings: UserSettings) -> some View {
+        let day = calendar.startOfDay(for: shownDay)
+        let autoPartial = snap.partialDays.contains(day)
+        let counts = !snap.excludedDays.contains(day)
+        return Toggle(isOn: Binding(get: { counts }, set: { on in
+            settings.incompleteIntakeDays.removeAll { calendar.isDate($0, inSameDayAs: day) }
+            settings.countedIntakeDays.removeAll { calendar.isDate($0, inSameDayAs: day) }
+            if on {
+                if autoPartial { settings.countedIntakeDays.append(day) }
+            } else if !autoPartial {
+                settings.incompleteIntakeDays.append(day)
+            }
+            context.saveOrLog()
+        })) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Fully logged")
+                Text(autoPartial
+                     ? "Far under your usual intake, so it's left out of the expenditure estimate. Turn on if this really was all you ate."
+                     : counts
+                     ? "Turn off if you forgot to log something, so the estimate doesn't read it as a day you ate little."
+                     : "Left out of the expenditure estimate.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 

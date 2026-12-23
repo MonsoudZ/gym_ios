@@ -316,7 +316,7 @@ nonisolated enum GenericFoods {
         f("Somen noodles, cooked", 131, 4, 27.5, 0.2, 0, satFat: 0, sodium: 161, cholesterol: 0, potassium: 29, cup: 176),
         f("Pasta, whole wheat, cooked", 159, 5.8, 31.5, 1.5, 4.6, sugar: 0.8, satFat: 0.2, sodium: 6, potassium: 77, cup: 116),
         f("Cornbread", 266, 6.7, 43.5, 7.1, 0, satFat: 1.6, sodium: 658, cholesterol: 40, potassium: 147, piece: 65, "piece"),
-        f("Biscuit, plain or buttermilk", 319, 7.8, 51.6, 9.1, 2.3, sugar: 8.1, satFat: 3.6, sodium: 962, cholesterol: 0, potassium: 185, piece: 21, "biscuit"),
+        f("Biscuit, plain or buttermilk", 324, 6.8, 49, 11.2, 2.8, sugar: 8.2, satFat: 5.5, sodium: 1002, cholesterol: 0, potassium: 152, piece: 51, "biscuit"),
         f("Dinner roll", 310, 10.9, 52, 6.5, 2, sugar: 5.5, satFat: 1.4, sodium: 467, cholesterol: 4, potassium: 139, piece: 28, "roll"),
         f("Bread, rye", 259, 8.5, 48.3, 3.3, 5.8, sugar: 3.9, satFat: 0.6, sodium: 603, cholesterol: 0, potassium: 166, piece: 32, "slice"),
         f("Bread, multigrain", 265, 13.4, 43.3, 4.2, 7.4, sugar: 6.4, satFat: 0.9, sodium: 381, cholesterol: 0, potassium: 230, piece: 26, "slice"),

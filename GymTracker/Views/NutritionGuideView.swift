@@ -12,7 +12,8 @@ struct NutritionGuideView: View {
 
                 After about 14 days of logged food and weigh-ins, the app measures what you actually \
                 burn instead: if you ate 2,500 a day and your trend weight held still, you burn about \
-                2,500. Your goal's rate is added or taken off that.
+                2,500. Your goal's rate is added or taken off that, and the weekly check switches \
+                your target over in one step.
                 """)
             topic("Trend weight", "chart.line.uptrend.xyaxis", """
                 Scale weight swings with water, salt and food in your gut. The app smooths it into a \
@@ -20,27 +21,32 @@ struct NutritionGuideView: View {
                 heavy morning changes nothing; a week of them does.
                 """)
             topic("The weekly check", "calendar", """
-                Once a week the app compares how fast your trend is moving with your goal's rate. \
-                On pace: calories hold. Too slow or too fast: they move by 100 a day, or 150 when \
-                you're far off, never more in one week. Nothing changes until you tap Apply, and you \
-                can undo it for the rest of that day.
+                Your target stays the same all week. Once a week the app re-measures what you burn \
+                and moves the target to that number plus your goal's offset: by no more than 150 \
+                kcal in one week, and not at all when it's within 50. Because the measurement \
+                already reflects whether you're losing or gaining on pace, nothing else is added on \
+                top. Nothing changes until you tap Apply, and you can undo it for the rest of that day.
                 """)
             topic("Protein, fat and carbs", "chart.pie", """
                 Protein: 1.8 g per kg of bodyweight, 2.2 g when cutting. That's where muscle gains \
-                plateau in the research, with a margin.
+                plateau in the research, with a margin. Above a BMI of 27 for your height, it's \
+                counted per kg of that weight instead, because protein needs follow lean mass.
                 Fat: 25% of calories, never under 0.7 g per kg.
                 Carbs: whatever is left, so they change first when calories do.
                 Fibre: a soft target of 14 g per 1,000 kcal.
                 """)
             topic("Logging honestly", "checkmark.seal", """
                 The measured target is only as good as what you log. Missing a day is fine: days \
-                with nothing logged are left out rather than counted as zero. Logging half a day is \
-                worse than logging none, because it makes you look like you burn less than you do.
+                with nothing logged are left out rather than counted as zero. A half-logged day would \
+                make you look like you burn less than you do, so a day far under your usual intake is \
+                left out on its own, and "Fully logged" under any day's food lets you leave one out \
+                or count it back in.
                 """)
             topic("Where foods come from", "fork.knife", """
                 Search shows your own foods first, then about 430 everyday foods bundled in the app, \
                 then branded products from Open Food Facts. Scanning a barcode looks the product up \
-                in Open Food Facts.
+                in Open Food Facts. Its listings are entered by volunteers, so when a product's \
+                calories don't match its protein, carbs and fat, the log screen says so.
 
                 The bundled foods come from USDA FoodData Central, each matched by hand to one USDA \
                 record. They're typical values: when a package's label differs, scan it or create the \

@@ -232,31 +232,49 @@ Health then removes the daily typing entirely.
    days; the divisor is the days between those two trend points, 14 with daily weigh-ins.
    Missing intake days are excluded from the mean and the window extends to keep 14
    logged days. Fewer than 10 logged days → estimate shown as "low confidence".
+   Partly logged days are excluded the same way: a day under half the median logged day
+   (`NutritionEngine.partialDays`, once 7 days are logged) is left out on its own, and any
+   day can be marked "not fully logged" under its food, or a short day counted back in.
+   A forgotten dinner otherwise reads as eating less and so burning less. Leaving the day out
+   assumes it was eaten like the others, the likeliest case for a half-logged day.
 3. **Calibration period.** Until 14 days of intake have been logged the target comes from
    Mifflin–St Jeor × activity factor and is labelled provisional. The estimate's own
    confidence (low under 10 logged days, medium to 13, high at 14) is shown alongside.
 
-### 3.3 Weekly adjustment
+### 3.3 Weekly check
 
-Every 7 days, compare the trend's rate of change to the goal rate. The first check comes a
-week after the goal was set (or its rate changed), never the moment the target becomes
-adaptive. A check also needs a weigh-in since the last one, and a trend whose latest weigh-in
-is over a week old gives no rate at all: last week's rate, already acted on, is never applied
-a second time because food kept being logged.
+The target is held: it does not move from day to day. Every 7 days the weekly check moves it to
+**measured expenditure + the goal's offset** (`NutritionEngine.weeklyTargetChange`):
 
-| Situation | Adjustment |
+| Situation | Change |
 |---|---|
-| Within ±0.15%/week of goal | Hold. |
-| Losing/gaining slower than goal | ±100 kcal toward goal. |
-| Losing/gaining faster than goal | ∓100 kcal. |
-| Off by more than 0.5%/week | ±150 kcal, and a note to check logging accuracy. |
+| Within 50 kcal of the held target | Hold. |
+| Up to 150 kcal away | Move the whole way. |
+| Further | Move 150 kcal, with a note that the rest follows if the measurement holds. |
+| First measurement (the target is still the formula's) | Move the whole way, uncapped. |
 
-Adjustments are capped at 150 kcal per week so one odd week cannot swing the plan.
+The measured expenditure already corrects itself when the scale and the log disagree, so the
+check moves the target *to* it. An earlier version added ±100–150 kcal a week to a running total
+on top of the measurement: that corrected the same miss twice, and in simulation (80 kg cut,
+±0.6 kg daily scale noise, 40 runs) it made the target vary about 290 kcal against about 120 for
+the held target, with the achieved rate no closer to the goal (−0.45 vs −0.47%/week against
+−0.5). The first measurement is uncapped because 14 logged days measure expenditure far better
+than a formula that is often a few hundred calories off for one person.
+
+The first check comes a week after the goal was set (or its rate changed), and once 14 days are
+logged. A check also needs a weigh-in since the last one, and a trend whose latest weigh-in is
+over a week old gives no rate at all, so last week's measurement, already acted on, is never
+applied a second time because food kept being logged. Changing the goal or its rate moves a held
+target by the difference in the goal's offset at once, keeping its measured part. Nothing changes
+until the lifter taps Apply, and an applied check can be undone for the rest of that day.
 
 ### 3.4 Macro targets
 
 - Protein: 1.8 g/kg maintaining or gaining; 2.2 g/kg cutting. The lifter can override the
-  figure; choosing a new goal clears the override so the goal's own figure applies.
+  figure; choosing a new goal clears the override so the goal's own figure applies. The kg are
+  bodyweight up to the weight at a BMI of 27 for the lifter's height (`proteinReferenceKg`):
+  protein needs follow lean mass, so per kg of total weight overshoots with more body fat
+  (110 kg at 2.2 g/kg would be 242 g). 27 rather than 25 leaves room for muscular lifters.
 - Fat: floor 0.7 g/kg; default 25% of calories.
 - Carbs: whatever remains. When calories change, carbs change first.
 - Fibre: shown as a soft target of 14 g per 1000 kcal (USDA guideline), not enforced.
@@ -420,11 +438,12 @@ heuristic, not a measured threshold, so the app states the two changes and draws
   (today by default, arrows to go back), so a forgotten dinner or weigh-in lands on its day;
   every weigh-in is listed for correction or deletion.
 - Expenditure: current estimate, confidence, and how it has moved. A "Past checks" row
-  unfolds the last six applied adjustments with the trend-vs-goal that drove each one and
-  the running total after it.
-- Weekly check: when one is due it sits at the top of the tab, with one Apply button. An
-  applied check can be undone the same day; the total and the check date go back, so the
-  same check is offered again.
+  unfolds the last six applied checks with the trend-vs-goal at the time and the target each
+  one set. Days left out of the estimate as not fully logged are counted under it.
+- Weekly check: when one is due it sits at the top of the tab with the new target, the
+  measured expenditure behind it, and one Apply button. An applied check can be undone the
+  same day; the target and the check date go back, so the same check is offered again.
+- Under a day's food, "Fully logged" says whether the day counts toward the estimate (§3.2).
 
 - Notes: an exercise carries the lifter's own note (setup, cues), shown under it during a
   workout and on its guide; a session carries a note, editable during and after. Strong's
@@ -466,7 +485,7 @@ BodyweightEntry   date, kg
 MeasurementEntry  date, site, cm   — at most one per site per day
 IntakeEntry       id, date, name, kcal, protein, carbs, fat, fibre
 Settings          units, goal, goalRate, proteinPerKg, fatFloorPerKg, weeklySessionTarget, autoBackupEnabled
-AdjustmentEntry   date, kcal, trendRate, goalRate, cumulativeAfter, note   — each applied weekly check
+AdjustmentEntry   date, kcal, trendRate, goalRate, cumulativeAfter, note, targetAfter, previousHeldTarget — each applied weekly check
 ```
 
 Derived, never stored as truth: e1RM per set, weekly volume per muscle, trend weight,

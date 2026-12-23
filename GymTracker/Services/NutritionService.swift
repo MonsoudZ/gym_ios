@@ -5,16 +5,25 @@ struct NutritionSnapshot {
     var trend: [DatedValue]
     var latestWeightKg: Double
     var estimate: ExpenditureEstimate?
+    /// Measured expenditure once 14 days are logged, else the formula's estimate.
     var baseKcal: Double
+    /// No weekly check has set the target yet: it is the formula estimate plus the goal offset.
     var isProvisional: Bool
     var targetKcal: Double
+    /// What the target would be from measured expenditure today (nil until 14 logged days).
+    var measuredTargetKcal: Double?
     var macros: Macros
+    /// The weight protein is counted against (NutritionEngine.proteinReferenceKg).
+    var proteinReferenceKg: Double
     var trendRatePercentPerWeek: Double?
     var suggestedAdjustment: Adjustment?
     var eatenToday: Macros
+    /// Days left out of the expenditure estimate: marked not fully logged, or far under the usual.
+    var excludedDays: Set<Date>
+    var partialDays: Set<Date>
 
     /// The one sentence shown wherever a provisional target appears, so Today and Nutrition agree.
-    static let provisionalNote = "Provisional target from the Mifflin–St Jeor formula. It becomes adaptive after about two weeks of logged weight and intake."
+    static let provisionalNote = "Provisional target from the Mifflin–St Jeor formula. After about two weeks of logged weight and food, the weekly check switches it to your measured expenditure."
 }
 
 enum NutritionService {
@@ -31,36 +40,42 @@ enum NutritionService {
         for entry in intake { byDay[cal.startOfDay(for: entry.date), default: 0] += entry.kcal }
         // Exclude today: it is still being logged.
         let today = cal.startOfDay(for: asOf)
-        let intakeSeries = byDay.filter { $0.key < today }.map { DatedValue(date: $0.key, value: $0.value) }
+        let loggedDays = byDay.filter { $0.key < today }.map { DatedValue(date: $0.key, value: $0.value) }
+        // Partly logged days are left out (DESIGN.md §3.2): far under the usual intake unless the
+        // lifter said it counts, or marked not fully logged by the lifter.
+        let marked = Set(settings.incompleteIntakeDays.map { cal.startOfDay(for: $0) })
+        let counted = Set(settings.countedIntakeDays.map { cal.startOfDay(for: $0) })
+        let partial = NutritionEngine.partialDays(loggedDays).subtracting(counted)
+        let excluded = marked.union(partial)
+        let intakeSeries = loggedDays.filter { !excluded.contains($0.date) }
 
         let estimate = NutritionEngine.expenditure(intake: intakeSeries, trend: trend, asOf: asOf)
-        let base: Double
-        let provisional: Bool
-        // Provisional until the window is full (DESIGN.md §3.2: 14 logged days), not merely past
-        // the low-confidence line. The confidence label is still shown for the estimate itself.
-        if let estimate, estimate.loggedDays >= NutritionEngine.windowDays {
-            base = estimate.tdee
-            provisional = false
-        } else {
-            base = NutritionEngine.mifflinStJeor(weightKg: latestWeight, heightCm: settings.heightCm, ageYears: settings.ageYears,
-                                                 isMale: settings.isMale, activityFactor: settings.activityFactor)
-            provisional = true
-        }
         let offset = NutritionEngine.dailyGoalOffsetKcal(ratePercentPerWeek: settings.goalRatePercentPerWeek, bodyweightKg: latestWeight)
-        let target = (base + offset + settings.cumulativeAdjustmentKcal).rounded(.toNearestOrEven)
-        let macros = NutritionEngine.macros(kcal: target, bodyweightKg: latestWeight, proteinPerKg: settings.proteinPerKg, fatFloorPerKg: settings.fatFloorPerKg)
+        let formula = NutritionEngine.mifflinStJeor(weightKg: latestWeight, heightCm: settings.heightCm, ageYears: settings.ageYears,
+                                                    isMale: settings.isMale, activityFactor: settings.activityFactor)
+        // Measured once the window is full (DESIGN.md §3.2: 14 logged days), not merely past the
+        // low-confidence line.
+        let measured = estimate.flatMap { $0.loggedDays >= NutritionEngine.windowDays ? $0.tdee : nil }
+        let measuredTarget = measured.map { ($0 + offset).rounded(.toNearestOrEven) }
+        // The weekly check holds the target (DESIGN.md §3.3); before the first one it is the formula's.
+        let provisional = settings.heldTargetKcal == nil
+        let target = (settings.heldTargetKcal ?? formula + offset).rounded(.toNearestOrEven)
+        let reference = NutritionEngine.proteinReferenceKg(bodyweightKg: latestWeight, heightCm: settings.heightCm)
+        let macros = NutritionEngine.macros(kcal: target, bodyweightKg: latestWeight, proteinPerKg: settings.proteinPerKg,
+                                            fatFloorPerKg: settings.fatFloorPerKg, proteinReferenceKg: reference)
 
         let rate = NutritionEngine.trendRatePercentPerWeek(trend: trend, asOf: asOf)
         var suggestion: Adjustment?
-        // A week since the last check, or since the goal was set, so the first check is not
-        // offered the moment the target becomes adaptive, against a week on another target.
-        // And only on a weigh-in logged since then: without one the rate is last week's, already
-        // acted on, and would be applied again every week the lifter kept logging food.
+        // A week since the last check, or since the goal was set, so a check is not offered against
+        // a week on another target. And only on a weigh-in logged since then, and a recent one
+        // (`rate` is nil when the latest weigh-in is over a week old): without it the measurement
+        // is the one already acted on.
         let anchor = settings.lastAdjustmentDate ?? settings.createdAt
         let dueForAdjustment = NutritionEngine.daysBetween(anchor, asOf) >= 7
         let weighedSince = raw.contains { $0.date > anchor }
-        if let rate, !provisional, dueForAdjustment, weighedSince {
-            suggestion = NutritionEngine.weeklyAdjustment(trendRatePercentPerWeek: rate, goalRatePercentPerWeek: settings.goalRatePercentPerWeek)
+        if let measuredTarget, rate != nil, dueForAdjustment, weighedSince {
+            suggestion = NutritionEngine.weeklyTargetChange(currentTargetKcal: target, measuredTargetKcal: measuredTarget,
+                                                            firstMeasured: provisional)
         }
 
         var eaten = Macros.zero
@@ -70,7 +85,9 @@ enum NutritionService {
         }
 
         return NutritionSnapshot(raw: raw, trend: trend, latestWeightKg: latestWeight, estimate: estimate,
-                                 baseKcal: base, isProvisional: provisional, targetKcal: target, macros: macros,
-                                 trendRatePercentPerWeek: rate, suggestedAdjustment: suggestion, eatenToday: eaten)
+                                 baseKcal: measured ?? formula, isProvisional: provisional, targetKcal: target,
+                                 measuredTargetKcal: measuredTarget, macros: macros, proteinReferenceKg: reference,
+                                 trendRatePercentPerWeek: rate, suggestedAdjustment: suggestion, eatenToday: eaten,
+                                 excludedDays: excluded, partialDays: partial)
     }
 }
