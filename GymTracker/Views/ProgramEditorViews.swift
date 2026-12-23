@@ -18,9 +18,12 @@ struct ProgramsListView: View {
             ForEach(programs, id: \.persistentModelID) { program in
                 NavigationLink(value: program) {
                     HStack {
-                        VStack(alignment: .leading) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(program.name)
-                            Text("\(program.days.count) days").font(.caption).foregroundStyle(.secondary)
+                            Text(Units.count(program.days.count, "day") + " a week").font(.caption).foregroundStyle(.secondary)
+                            if !program.summary.isEmpty {
+                                Text(program.summary).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                            }
                         }
                         Spacer()
                         if settings?.activeProgram(in: programs)?.id == program.id {
@@ -102,6 +105,10 @@ struct ProgramEditorView: View {
                         settings?.activeProgramID = program.id
                         context.saveOrLog()
                     }
+                }
+            } footer: {
+                if !program.summary.isEmpty {
+                    Text(program.summary)
                 }
             }
             Section {

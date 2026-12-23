@@ -86,18 +86,46 @@ enum Seeder {
         if context.hasChanges { context.saveOrLog() }
     }
 
-    /// Seeds the built-in splits as editable programs once, and makes sure one is active.
+    /// Offers each built-in split once, as an editable program, and makes sure one is active.
+    ///
+    /// `UserSettings.offeredBuiltInProgramsRaw` records the built-ins this install has been
+    /// given, so one added in a later version appears on the next launch while one the lifter
+    /// deleted stays deleted. An install from before the record existed was given the three
+    /// originals: if it has any program, those count as offered and only the newer ones are
+    /// added. A built-in whose name a program here already has is marked offered and not added
+    /// twice. A store with no programs at all gets every built-in again, as it always has, so
+    /// there is always something to train from.
     static func ensurePrograms(context: ModelContext) {
         var programs = context.all(Program.self)
+        let settings = context.settings
+        var offered = offeredBuiltInPrograms(settings)
+        if offered.isEmpty && !programs.isEmpty {
+            offered.formUnion(BuiltInPrograms.originals.map(\.name))
+        }
+        var exercises: [Exercise]?
+        func add(_ builtIn: BuiltInProgram) {
+            if exercises == nil { exercises = context.all(Exercise.self) }
+            let program = Program.make(from: builtIn, exercises: exercises ?? [])
+            context.insert(program)
+            programs.append(program)
+        }
         if programs.isEmpty {
-            let exercises = context.all(Exercise.self)
-            for builtIn in BuiltInPrograms.all {
-                let program = Program.make(from: builtIn, exercises: exercises)
-                context.insert(program)
-                programs.append(program)
+            for builtIn in BuiltInPrograms.all { add(builtIn) }
+        } else if settings != nil {
+            let names = Set(programs.map(\.name))
+            for builtIn in BuiltInPrograms.all where !offered.contains(builtIn.name) && !names.contains(builtIn.name) {
+                add(builtIn)
             }
         }
-        if let settings = context.settings {
+        offered.formUnion(BuiltInPrograms.all.map(\.name))
+        // Programs seeded before summaries existed: a built-in still under its own name gets its
+        // description. An empty summary is never shown, so nothing the lifter wrote is replaced.
+        for program in programs where program.summary.isEmpty {
+            if let builtIn = BuiltInPrograms.named(program.name) { program.summary = builtIn.summary }
+        }
+        if let settings {
+            let raw = offeredRaw(offered)
+            if settings.offeredBuiltInProgramsRaw != raw { settings.offeredBuiltInProgramsRaw = raw }
             if settings.activeProgramID == nil, let legacy = settings.legacyTemplateName {
                 settings.activeProgramID = programs.first { $0.name == legacy }?.id
             }
@@ -107,6 +135,20 @@ enum Seeder {
             }
         }
         context.saveOrLog()
+    }
+
+    /// The built-in program names this install has been offered (`offeredBuiltInProgramsRaw`).
+    static func offeredBuiltInPrograms(_ settings: UserSettings?) -> Set<String> {
+        let lines = (settings?.offeredBuiltInProgramsRaw ?? "").split(separator: "\n")
+        return Set(lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+    }
+
+    /// One name per line, in `BuiltInPrograms.all` order, then any name no longer shipped, so a
+    /// built-in that is dropped and later brought back is still remembered as offered.
+    private static func offeredRaw(_ names: Set<String>) -> String {
+        let known = BuiltInPrograms.all.map(\.name).filter { names.contains($0) }
+        let retired = names.subtracting(known).sorted()
+        return (known + retired).joined(separator: "\n")
     }
 
     /// Re-map each library exercise's rep range from one style to another. Only a range still on

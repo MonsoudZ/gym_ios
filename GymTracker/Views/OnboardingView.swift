@@ -14,6 +14,20 @@ struct OnboardingView: View {
         BuiltInPrograms.all.compactMap { builtIn in programs.first { $0.name == builtIn.name } }
     }
 
+    /// The built-ins by sessions a week, fewest first, so the choice starts from the days the
+    /// lifter can train. Within a group they keep `BuiltInPrograms.all`'s order.
+    private var builtInsByDays: [ProgramGroup] {
+        Dictionary(grouping: builtIns, by: { $0.days.count })
+            .sorted { $0.key < $1.key }
+            .map { ProgramGroup(days: $0.key, programs: $0.value) }
+    }
+
+    private struct ProgramGroup: Identifiable {
+        var days: Int
+        var programs: [Program]
+        var id: Int { days }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -42,27 +56,23 @@ struct OnboardingView: View {
                     Text(goalFooter)
                 }
                 Section {
-                    ForEach(builtIns, id: \.id) { program in
-                        Button {
-                            settings.activeProgramID = program.id
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(program.name)
-                                    Text(splitSummary(program)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if settings.activeProgram(in: programs)?.id == program.id {
-                                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
-                                }
-                            }
-                        }
-                        .foregroundStyle(.primary)
-                    }
+                    Text("Pick by how many days a week you can train. Each day is one session, and the days repeat in order.")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 } header: {
                     Text("Starting split")
-                } footer: {
-                    Text("Every split hits each muscle at least twice a week. You can edit the days and exercises, or build your own, later.")
+                }
+                ForEach(builtInsByDays) { group in
+                    Section {
+                        ForEach(group.programs, id: \.id) { program in
+                            programRow(program)
+                        }
+                    } header: {
+                        Text(group.days == 1 ? "1 day a week" : "\(group.days) days a week")
+                    } footer: {
+                        if group.days == builtInsByDays.last?.days {
+                            Text("You can edit the days and exercises, or build your own, later.")
+                        }
+                    }
                 }
                 Section {
                     Picker("Rep ranges", selection: $settings.repStyle) {
@@ -94,9 +104,31 @@ struct OnboardingView: View {
         }
     }
 
+    private func programRow(_ program: Program) -> some View {
+        let isActive = settings.activeProgram(in: programs)?.id == program.id
+        return Button {
+            settings.activeProgramID = program.id
+        } label: {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(program.name)
+                    if !program.summary.isEmpty {
+                        Text(program.summary).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(splitSummary(program)).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if isActive {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                }
+            }
+        }
+        .foregroundStyle(.primary)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
     private func splitSummary(_ program: Program) -> String {
-        let days = program.orderedDays
-        return "\(days.count) days: " + days.map(\.name).joined(separator: ", ")
+        "Days: " + program.orderedDays.map(\.name).joined(separator: ", ")
     }
 
     private func finish() {

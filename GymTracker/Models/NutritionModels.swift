@@ -140,6 +140,8 @@ final class UserSettings {
     /// does not carry a pound choice onto kilogram plates (PlateMath). Empty: all of them.
     var missingPoundPlatesRaw: String = ""
     var missingKilogramPlatesRaw: String = ""
+    /// Built-in program names already offered to this install, one per line (Seeder.ensurePrograms).
+    var offeredBuiltInProgramsRaw: String = ""
 
     /// The plates the plate line loads from, in the current unit.
     var ownedPlates: [Double] {

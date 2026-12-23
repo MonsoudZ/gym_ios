@@ -7,6 +7,9 @@ import SwiftData
 final class Program {
     var id: UUID
     var name: String
+    /// Who the program is for and how to run it. Set from a built-in's summary when seeded;
+    /// empty for a program the lifter made.
+    var summary: String = ""
     var createdAt: Date
     @Relationship(deleteRule: .cascade, inverse: \ProgramDay.program) var days: [ProgramDay] = []
 
@@ -31,12 +34,17 @@ final class Program {
     }
 
     /// Turns a built-in split into a program. Names are resolved against `exercises` here and
-    /// nowhere else; a name with no matching exercise is dropped.
+    /// nowhere else: a library lift the lifter renamed still answers to its library name, then
+    /// any exercise by its current name. A name with no matching exercise is dropped.
     static func make(from builtIn: BuiltInProgram, exercises: [Exercise]) -> Program {
+        let idsByLibraryName = Dictionary(exercises.compactMap { exercise in exercise.librarySpecName.map { ($0, exercise.id) } },
+                                          uniquingKeysWith: { first, _ in first })
         let idsByName = Dictionary(exercises.map { ($0.name, $0.id) }, uniquingKeysWith: { first, _ in first })
         let program = Program(name: builtIn.name)
+        program.summary = builtIn.summary
         for (index, day) in builtIn.days.enumerated() {
-            let model = ProgramDay(name: day.name, order: index, exerciseIDs: day.exerciseNames.compactMap { idsByName[$0] })
+            let ids = day.exerciseNames.compactMap { idsByLibraryName[$0] ?? idsByName[$0] }
+            let model = ProgramDay(name: day.name, order: index, exerciseIDs: ids)
             model.program = program
             program.days.append(model)
         }

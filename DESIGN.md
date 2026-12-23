@@ -29,7 +29,7 @@ mixed, the spec says so, and the rule is conservative.
 | Finding | Evidence | Design consequence |
 |---|---|---|
 | Hypertrophy rises with weekly hard sets per muscle (graded dose–response), with diminishing returns at higher volumes. | Schoenfeld, Ogborn & Krieger 2017, *J Sports Sci* (meta-regression: +0.37% gain per extra weekly set; the <5 / 5–9 / 10+ categorical comparison was only a trend, p = 0.074). Pelland et al. 2026 (online Dec 2025), *Sports Med* (67 studies; hypertrophy keeps rising with volume, with diminishing returns). | Track hard sets per muscle per week. Floor of 10, default target 12–18, flag above 20. *Verification note: neither paper reports 10 or 20 as a threshold; they are practical heuristics, not cut-offs from the data. Evidence is weaker than "10+ beats fewer" implies, and gains may continue above 20.* |
-| Training a muscle 2×/week beat 1×/week in a 2016 meta-analysis (10 studies), including on a volume-equated basis. | Schoenfeld, Ogborn & Krieger 2016, *Sports Med*. Later work is less supportive: Schoenfeld, Grgic & Krieger 2019, *J Sports Sci* (25 studies) found no frequency effect when volume was equated; Pelland et al. 2026 finds frequency's effect on hypertrophy compatible with negligible. | Program templates hit every muscle at least twice a week. *Verification note: evidence is weaker than stated. The 2×/week rule is better justified as a way to spread weekly volume across sessions than as a frequency effect in itself.* |
+| Training a muscle 2×/week beat 1×/week in a 2016 meta-analysis (10 studies), including on a volume-equated basis. | Schoenfeld, Ogborn & Krieger 2016, *Sports Med*. Later work is less supportive: Schoenfeld, Grgic & Krieger 2019, *J Sports Sci* (25 studies) found no frequency effect when volume was equated; Pelland et al. 2026 finds frequency's effect on hypertrophy compatible with negligible. | Program templates hit every major muscle (chest, back, quads, hamstrings, glutes) at least twice a week; Push / Pull / Legs only when run twice through, six days (§2.6). *Verification note: evidence is weaker than stated. The 2×/week rule is better justified as a way to spread weekly volume across sessions than as a frequency effect in itself.* |
 | 3 min rest between sets beat 1 min for strength and for anterior-thigh hypertrophy in trained men. A systematic review found the evidence equivocal overall, with a possible advantage for long (>60 s) rests in trained participants. | Schoenfeld et al. 2016, *J Strength Cond Res* (21 resistance-trained men, 8 weeks, 3 × 8–12 RM, 1 vs 3 min; 1RM squat and bench and anterior-thigh thickness greater with 3 min, triceps a trend at p = 0.06). Grgic et al. 2017, *Eur J Sport Sci* (systematic review, 6 studies comparing ≤60 s with >60 s; both may work, long rests possibly better in trained lifters, more research called for). | Each exercise carries a rest interval, default 3 min for rep ranges topping out at ≤10 reps and 2 min above that, editable from 0:30 to 10:00. Ticking a set done starts a countdown. *Verification note: the trial only compared 1 and 3 min, and the review is equivocal. The 3 min / 2 min split by rep range is a design choice; the evidence supports "not 1 min", not those exact values.* |
 | Load (heavy vs light) matters little for hypertrophy when sets are taken to failure. Heavy loads are better for 1RM strength. | Schoenfeld, Grgic, Ogborn & Krieger 2017, *J Strength Cond Res* (meta-analysis, 21 studies; all included sets were to momentary failure; low-load ≤60% 1RM). | Rep ranges are per-goal: 3–6 for strength lifts, 6–12 for hypertrophy, 12–20 for isolation. All are valid; the engine progresses whichever you use. |
 | Closer proximity to failure gives more hypertrophy; strength gains are largely insensitive to it. | Robinson et al. 2024, *Sports Med* (meta-regression; exploratory, reps in reserve estimated from study descriptions). | Target RPE 7–9 (1–3 reps in reserve). Going to RPE 10 on every set is not required and is flagged if it coincides with stalling. *Verification note: the paper reports a continuous trend toward failure for hypertrophy, not a "1–3 RIR is close enough" cut-off. That band is a judgement call trading growth against fatigue and is not directly supported by the paper.* |
@@ -174,11 +174,42 @@ Muscles in range say nothing. The full chart is on the Progress tab.
 
 ### 2.6 Program templates
 
-Shipped defaults, all hitting each muscle ≥ 2×/week:
+Nine built-in programs, at least one for every schedule from two to five days a week
+(`BuiltInPrograms`). A program's days run in order and repeat, one day per session, so its
+day count is its sessions per week and the default weekly session target. Each carries a
+two-to-four-sentence summary (who it is for, how the days rotate, a suggested weekly
+schedule, what its weekly volume looks like and where it sits under the floor), shown on the
+first-launch picker, which groups programs by days a week, and in the program list and editor.
 
-- Upper / Lower, 4 days
-- Push / Pull / Legs, 6 days (or 3 days rotating)
-- Full body, 3 days
+| Days | Program | Days in rotation | Weekly volume (weighted sets) |
+|---|---|---|---|
+| 2 | Full Body · 2 days | Full Body A, Full Body B | Chest, back, quads, hamstrings, glutes 8–11; delts and arms 5–7, calves and abs little |
+| 3 | Upper / Lower / Full · 3 days | Upper, Lower, Full Body | Chest, back, quads, glutes 10–14; hamstrings 10; delts, arms, calves 6–9 |
+| 3 | Full Body | Full Body A, B, C | Most 6–10 (five exercises a day) |
+| 3 | Push / Pull / Legs | Push, Pull, Legs | 5–8 at three days (each muscle once); about 10–16 if run twice through, six days |
+| 4 | Upper / Lower | Upper A, Lower A, Upper B, Lower B | Legs and back 10–16; chest and side delts 6–7 |
+| 4 | Upper / Lower Strength & Size · 4 days | Upper (strength), Lower (strength), Upper (size), Lower (size) | Big muscles 12–16; front and rear delts 7–8 |
+| 4 | Torso / Limbs · 4 days | Torso A, Limbs A, Torso B, Limbs B | 10–17; rear delts 9 |
+| 5 | Push / Pull / Legs + Upper / Lower · 5 days | Push, Pull, Legs, Upper, Lower | 10–18; rear delts 10 |
+| 5 | Upper / Lower + Arms & Shoulders · 5 days | Upper A, Lower A, Upper B, Lower B, Arms & Shoulders | 10–19, arms and delts high in the band |
+
+Volumes count one pass through the days as a week, each set weighted by the exercise's
+muscle grading as in §2.2. The six newer programs keep sessions to six or seven exercises,
+heavy compounds first and isolation last, and put chest, lats, upper back, quads, hamstrings,
+glutes and side delts inside 10–20 wherever the day count allows (every four- and five-day
+program; a test holds them to it, and no built-in goes over 20 for any muscle). Two days
+cannot fit that much in an hour a session, so the two-day program says where it sits under.
+The strength days differ from the size days by what is on them (barbell lifts in 3–8 reps
+against dumbbells, machines and cables at 8–15), since rep ranges and set counts belong to
+the exercise, not the day. The three originals (Upper / Lower, Push / Pull / Legs, Full Body)
+are unchanged, and lighter: their summaries say which muscles sit under 10.
+
+Built-ins are offered once. `UserSettings.offeredBuiltInProgramsRaw` lists the names an install
+has been given; on launch any built-in not yet offered is added (unless a program already has
+its name) and recorded, and one the lifter deleted is never re-added. An install from before
+the list existed counts the three originals as offered when it has any program, so it gains
+only the newer six. A store with no programs at all gets every built-in again. A program from
+a built-in resolves exercises by library name first, so a lift the lifter renamed is still found.
 
 Each template is just a list of exercises with rep ranges, set counts and increments.
 The engine is the same for all of them, so you can edit freely.
@@ -304,7 +335,8 @@ heuristic, not a measured threshold, so the app states the two changes and draws
 
 **First launch**
 
-- One sheet: units, goal (with the rate and protein each implies), starting split, and how you
+- One sheet: units, goal (with the rate and protein each implies), starting split (grouped by
+  days a week, each with its summary), and how you
   train: balanced rep ranges as the library ships them, or heavy (`RepStyle`: barbell lifts 3–5,
   compounds 4–6, machines 6–8, small isolation 8–12). Changing the style later re-maps every
   exercise still on its default range and leaves one the lifter edited alone. Everything
