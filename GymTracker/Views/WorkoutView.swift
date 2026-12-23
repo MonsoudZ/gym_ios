@@ -6,6 +6,7 @@ struct WorkoutView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Query private var settingsList: [UserSettings]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// The rest that is running, started when a set is ticked done. Shared with the Live
     /// Activity, whose buttons act on it from outside this screen.
@@ -195,7 +196,8 @@ struct WorkoutView: View {
             Button { showingGuide = exercise } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                        // Color.primary, not .primary: a section header's grey would win over the hierarchical style.
+                        Text(exercise.name).font(.title3.weight(.semibold)).foregroundStyle(Color.primary)
                         Image(systemName: "info.circle").imageScale(.small).foregroundStyle(.secondary)
                     }
                     Text("\(exercise.repRangeLow)–\(exercise.repRangeHigh) reps · RPE \(Units.number(exercise.rpeCap)) or below · rest \(RestRule.label(exercise.restSeconds))")
@@ -206,7 +208,9 @@ struct WorkoutView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(exercise.name), how to do it")
             Spacer(minLength: 4)
-            if !working.isEmpty {
+            // Not at the accessibility sizes, where it squeezes the name into a column; the strip
+            // at the top still says how far through the workout is.
+            if !working.isEmpty, !dynamicTypeSize.isAccessibilitySize {
                 Label("\(done)/\(working.count)", systemImage: finished ? "checkmark.circle.fill" : "circle.dashed")
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(finished ? Color.green : Color.secondary)
