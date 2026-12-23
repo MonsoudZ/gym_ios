@@ -20,7 +20,7 @@ struct ContentView: View {
             Tab("Nutrition", systemImage: "fork.knife", value: .nutrition) { NutritionView() }
             Tab("Settings", systemImage: "gearshape", value: .settings) { SettingsView() }
         }
-        .environment(\.switchTab) { tab = $0 }
+        .environment(\.switchTab, SwitchTabAction { tab = $0 })
         // Re-plans the morning reminders each time the app opens, so today's drops out once logged.
         // The widgets are refreshed on every save; this catches the day changing while closed.
         // The Health reading is re-read too, so the morning's HRV is on the Today tab by the

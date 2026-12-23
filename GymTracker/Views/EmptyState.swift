@@ -39,8 +39,17 @@ enum AppTab: Hashable {
     case today, progress, nutrition, settings
 }
 
+/// Moves to another tab: `switchTab(.today)`. A struct rather than a bare closure so SwiftUI can
+/// compare it: there is only ever one, set once at the root, so any two compare equal and
+/// views reading it are not redrawn on every update.
+struct SwitchTabAction: Equatable {
+    var action: (AppTab) -> Void = { _ in }
+    func callAsFunction(_ tab: AppTab) { action(tab) }
+    static func == (lhs: SwitchTabAction, rhs: SwitchTabAction) -> Bool { true }
+}
+
 extension EnvironmentValues {
-    @Entry var switchTab: (AppTab) -> Void = { _ in }
+    @Entry var switchTab = SwitchTabAction()
 }
 
 /// "↑ Progressed": the verdict's word and symbol together, coloured as a bonus, never as the only cue.
