@@ -94,6 +94,8 @@ struct ExercisePickerView: View {
 
     private func toggle(_ exercise: Exercise) {
         if let index = day.exerciseIDs.firstIndex(of: exercise.id) {
+            day.unlinkSupersets(at: IndexSet(integer: index))
+            day.setCountsByExerciseID[exercise.id.uuidString] = nil
             day.exerciseIDs.remove(at: index)
         } else {
             day.exerciseIDs.append(exercise.id)

@@ -211,7 +211,22 @@ struct DayEditorView: View {
                                         Label("Superset \(label)", systemImage: "link")
                                             .font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
                                     }
-                                    ExerciseSummaryRow(exercise: exercise, metric: metric)
+                                    ExerciseSummaryRow(exercise: exercise, metric: metric, setCount: day.setCount(for: exercise))
+                                }
+                            }
+                            .contextMenu {
+                                Picker("Sets on this day", selection: Binding(get: { day.setCount(for: exercise) }, set: {
+                                    day.setSetCount($0, for: exercise)
+                                    context.saveOrLog()
+                                })) {
+                                    ForEach(1...8, id: \.self) { Text(Units.count($0, "set")).tag($0) }
+                                }
+                                .pickerStyle(.menu)
+                                if day.setCount(for: exercise) != exercise.setCount {
+                                    Button("Use its usual \(Units.count(exercise.setCount, "set"))") {
+                                        day.setSetCount(exercise.setCount, for: exercise)
+                                        context.saveOrLog()
+                                    }
                                 }
                             }
                         } else {
@@ -231,6 +246,9 @@ struct DayEditorView: View {
                 }
                 .onDelete { offsets in
                     day.unlinkSupersets(at: offsets)
+                    for index in offsets where day.exerciseIDs.indices.contains(index) {
+                        day.setCountsByExerciseID[day.exerciseIDs[index].uuidString] = nil
+                    }
                     day.exerciseIDs.remove(atOffsets: offsets)
                     context.saveOrLog()
                 }
@@ -249,7 +267,7 @@ struct DayEditorView: View {
                 let summary = ProgramAnalysis.summarize(day.planned(from: exercises))
                 Text(summary.lifts == 0 ? "Exercises" : "Exercises · \(Units.count(summary.sets, "set")) · about \(summary.minutes) min")
             } footer: {
-                Text("Tap an exercise to change its sets, rep range, or plate step. Those settings follow the exercise everywhere it appears. Swipe right to superset it with the next one: one set of each, then the rest.")
+                Text("Tap an exercise to change its sets, rep range, or plate step. Those settings follow the exercise everywhere it appears. Swipe right to superset it with the next one: one set of each, then the rest. Press and hold to give it a different number of sets on this day only.")
             }
         }
         .navigationTitle(day.name)
@@ -262,11 +280,13 @@ struct DayEditorView: View {
 struct ExerciseSummaryRow: View {
     var exercise: Exercise
     var metric: Bool
+    /// The day's own set count, where a program day sets one.
+    var setCount: Int? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(exercise.name)
-            Text("\(exercise.setCount) × \(exercise.repRangeLow)–\(exercise.repRangeHigh) · +\(Units.weight(exercise.increment, metric: metric))\(musclesText)")
+            Text("\(setCount ?? exercise.setCount) × \(exercise.repRangeLow)–\(exercise.repRangeHigh) · +\(Units.weight(exercise.increment, metric: metric))\(musclesText)")
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
     }

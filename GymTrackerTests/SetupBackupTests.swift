@@ -45,7 +45,9 @@ final class SetupBackupTests: XCTestCase {
 
         let mine = Program(name: "Mine")
         old.insert(mine)
-        mine.addDay(named: "Press").exerciseIDs = [bench.id, custom.id]
+        let press = mine.addDay(named: "Press")
+        press.exerciseIDs = [bench.id, custom.id]
+        press.setSetCount(5, for: bench)
         settings.activeProgramID = mine.id
         try old.save()
 
@@ -81,6 +83,9 @@ final class SetupBackupTests: XCTestCase {
         XCTAssertEqual(active.name, "Mine")
         XCTAssertEqual(active.orderedDays.map(\.name), ["Press"])
         XCTAssertEqual(active.orderedDays[0].exercises(from: restored).map(\.name), ["Bench", "Landmine Press"])
+        XCTAssertEqual(active.orderedDays[0].setCount(for: restoredBench), 5, "the day's own set count comes back")
+        let restoredCustom = try XCTUnwrap(restored.first { $0.name == "Landmine Press" })
+        XCTAssertEqual(active.orderedDays[0].setCount(for: restoredCustom), restoredCustom.setCount)
     }
 
     @MainActor

@@ -82,7 +82,8 @@ enum DemoData {
             "Barbell Curl": 55, "Triceps Pushdown": 65, "Back Squat": 225, "Romanian Deadlift": 200,
             "Leg Press": 400, "Leg Curl": 100, "Standing Calf Raise": 180, "Incline Dumbbell Press": 60,
             "Seated Cable Row": 130, "Dumbbell Shoulder Press": 45, "Lateral Raise": 20, "Face Pull": 55,
-            "Deadlift": 285, "Hip Thrust": 225, "Leg Extension": 110,
+            "Deadlift": 285, "Hip Thrust": 225, "Leg Extension": 110, "Chest-Supported Row": 50,
+            "Pull-Up": 0, "Dip": 0, "Cable Lateral Raise": 15, "Reverse Pec Deck": 70,
         ]
         var loads = loadsLb.mapValues { Units.kg(fromLb: $0) }
         let template = BuiltInPrograms.upperLower

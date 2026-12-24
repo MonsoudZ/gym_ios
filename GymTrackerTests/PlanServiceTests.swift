@@ -106,6 +106,32 @@ final class PlanServiceTests: XCTestCase {
     }
 
     @MainActor
+    func testTheDaysOwnSetCountReachesThePlanAndAStallAddsOneToIt() throws {
+        let context = try makeContext()
+        let bench = Exercise(spec: ExerciseLibrary.spec("Barbell Bench Press")!)   // 3 sets of its own
+        let row = Exercise(spec: ExerciseLibrary.spec("Barbell Row")!)
+        context.insert(bench)
+        context.insert(row)
+        let day = ProgramDay(name: "Upper A", order: 0, exerciseIDs: [bench.id, row.id])
+        context.insert(day)
+        day.setSetCount(4, for: bench)
+        context.saveOrLog()
+
+        let plan = PlanService.plan(day: day, exercises: [bench, row], completedSessions: [], readiness: nil, metric: true)
+        XCTAssertEqual(plan.map(\.prescription.setCount), [4, 3], "4 on this day, the row's own 3")
+
+        // Stalled with the muscle under 10 sets: one more than the day's count, not the exercise's.
+        for date in [1, 4, 7] {
+            let session = completedSession(bench, on: october(date, hour: 7), sets: 4, in: context)
+            for set in session.sets { set.reps = 7 }
+        }
+        context.saveOrLog()
+        let stalled = PlanService.plan(day: day, exercises: [bench, row], completedSessions: [], readiness: nil, metric: true, volume: [:])
+        XCTAssertEqual(stalled[0].prescription.stallAction, .addSet)
+        XCTAssertEqual(stalled[0].prescription.setCount, 5)
+    }
+
+    @MainActor
     func testAStalledLiftWhoseMuscleHasNoRecentSetsIsOfferedASetNotADeload() throws {
         // Three Held sessions, then nothing for the muscle in the two-week window (a break):
         // volume is zero, which is under the minimum, so step 1 of the stall check applies.

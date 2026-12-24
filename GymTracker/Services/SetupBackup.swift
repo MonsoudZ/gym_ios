@@ -23,7 +23,11 @@ enum SetupBackup {
                 SetupSnapshot.ProgramSetup(name: program.name, days: program.orderedDays.map { day in
                     SetupSnapshot.DaySetup(name: day.name, exercises: day.exercises(from: exercises).map(\.name),
                                            supersetWithNext: day.supersetLinks.isEmpty ? nil
-                                               : day.exercises(from: exercises).filter { day.supersetLinks.contains($0.id) }.map(\.name))
+                                               : day.exercises(from: exercises).filter { day.supersetLinks.contains($0.id) }.map(\.name),
+                                           sets: day.setCountsByExerciseID.isEmpty ? nil
+                                               : Dictionary(day.exercises(from: exercises).compactMap { exercise in
+                                                   day.setCountsByExerciseID[exercise.id.uuidString].map { (exercise.name, $0) }
+                                               }, uniquingKeysWith: { first, _ in first }))
                 })
             },
             activeProgram: settings.activeProgram(in: programs)?.name,
@@ -119,6 +123,9 @@ enum SetupBackup {
                 day.order = index
                 day.exerciseIDs = setupDay.exercises.compactMap { idsByName[$0] }
                 day.supersetLinks = (setupDay.supersetWithNext ?? []).compactMap { idsByName[$0] }
+                day.setCountsByExerciseID = Dictionary((setupDay.sets ?? [:]).compactMap { name, sets in
+                    idsByName[name].map { ($0.uuidString, sets) }
+                }, uniquingKeysWith: { first, _ in first })
             }
             for day in unused {
                 program.days.removeAll { $0 === day }

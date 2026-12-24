@@ -16,8 +16,17 @@ nonisolated struct BuiltInDay: Hashable, Sendable {
     var exerciseNames: [String]
     /// Exercises done as a superset with the one after them (DESIGN.md §2.7).
     var supersetWithNext: [String] = []
+    /// Sets on this day where they differ from the exercise's own count, by exercise name.
+    var sets: [String: Int] = [:]
 
-    var specs: [ExerciseSpec] { exerciseNames.compactMap(ExerciseLibrary.spec) }
+    /// The day's exercises from the library, with this day's set counts.
+    var specs: [ExerciseSpec] {
+        exerciseNames.compactMap(ExerciseLibrary.spec).map { spec in
+            var spec = spec
+            if let count = sets[spec.name] { spec.setCount = count }
+            return spec
+        }
+    }
 }
 
 nonisolated struct BuiltInProgram: Hashable, Sendable {
@@ -226,43 +235,61 @@ nonisolated enum ExerciseLibrary {
 ///
 /// The exercises carry their own set counts and rep ranges (ExerciseLibrary), so a day's
 /// character comes from what is on it: heavy barbell lifts in low rep ranges, or dumbbells,
-/// machines and cables at 8–15. Each new program puts the big muscles at 10–20 weighted weekly
-/// sets (DESIGN.md §2.5) where the day count allows; the summaries say where one sits under.
+/// machines and cables at 8–15. A day can give a lift more sets than its own count
+/// (`BuiltInDay.sets`). Every program puts each major muscle at 10–20 weighted weekly sets
+/// (DESIGN.md §2.5), as ProgramAnalysis counts them; ProgramTests checks it. When a program's
+/// days change, add its old definition to PreviousBuiltInPrograms so unedited copies follow.
 /// Names here are matched against the store on launch (Seeder.ensurePrograms): renaming one
 /// makes it a new built-in, offered again to every install.
 nonisolated enum BuiltInPrograms {
     static let upperLower = BuiltInProgram(
         name: "Upper / Lower",
         summary: "Four days a week, alternating upper and lower body: Upper A, Lower A, Upper B, Lower B (for example Monday, Tuesday, Thursday, Friday). "
-            + "Every major muscle is trained twice a week with the barbell basics plus dumbbell, machine and cable work. "
-            + "Legs and back get 10–16 weekly sets; chest and side delts sit nearer 6–7, so add a set to the presses or lateral raises if they lag.",
+            + "Every major muscle is trained twice a week at 10–15 weekly sets (upper back more, since every row and pulldown trains it), with the barbell basics plus dumbbell, machine and cable work. "
+            + "The side-delt raise is a superset with a rear-delt lift on each upper day; the upper days run 65–75 minutes, the lower days about 55.",
         days: [
-            BuiltInDay(name: "Upper A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Barbell Curl", "Triceps Pushdown"]),
+            BuiltInDay(name: "Upper A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Lateral Raise", "Face Pull", "Triceps Pushdown"],
+                       supersetWithNext: ["Lateral Raise"],
+                       sets: ["Barbell Bench Press": 4, "Barbell Row": 4, "Lateral Raise": 4]),
             BuiltInDay(name: "Lower A", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise"]),
-            BuiltInDay(name: "Upper B", exerciseNames: ["Incline Dumbbell Press", "Seated Cable Row", "Dumbbell Shoulder Press", "Lat Pulldown", "Lateral Raise", "Face Pull", "Barbell Curl"]),
+            BuiltInDay(name: "Upper B", exerciseNames: ["Incline Dumbbell Press", "Chest-Supported Row", "Pull-Up", "Dip", "Cable Lateral Raise", "Reverse Pec Deck", "Barbell Curl"],
+                       supersetWithNext: ["Cable Lateral Raise"],
+                       sets: ["Incline Dumbbell Press": 4, "Barbell Curl": 4]),
             BuiltInDay(name: "Lower B", exerciseNames: ["Deadlift", "Leg Press", "Hip Thrust", "Leg Extension", "Leg Curl", "Standing Calf Raise"]),
         ])
 
     static let pushPullLegs = BuiltInProgram(
         name: "Push / Pull / Legs",
-        summary: "Push, pull and legs in rotation, five or six exercises a day. "
-            + "Three days a week trains each muscle once, at about 5–8 weekly sets: a light routine, under the 10-set floor for most muscles. "
-            + "Run it twice through for six days a week and most muscles are trained twice at roughly 10–16 sets; set the weekly target in Settings to 6 if you do.",
+        summary: "Push, pull and legs in rotation, six or seven exercises a day with a few lifts at four sets. "
+            + "Three days a week puts every major muscle at 10–12 weekly sets (upper back 17), all of it in one session, so each day is long (65–75 minutes) and you will feel it for a couple of days. "
+            + "Run twice through for six days a week, every number doubles to past 20: drop a set from each lift, and set the weekly target in Settings to 6, if you do.",
         days: [
-            BuiltInDay(name: "Push", exerciseNames: ["Barbell Bench Press", "Overhead Press", "Incline Dumbbell Press", "Lateral Raise", "Triceps Pushdown"]),
-            BuiltInDay(name: "Pull", exerciseNames: ["Barbell Row", "Lat Pulldown", "Seated Cable Row", "Face Pull", "Barbell Curl"]),
-            BuiltInDay(name: "Legs", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Cable Crunch"]),
+            BuiltInDay(name: "Push", exerciseNames: ["Barbell Bench Press", "Overhead Press", "Incline Dumbbell Press", "Dip", "Lateral Raise", "Cable Lateral Raise", "Triceps Pushdown"],
+                       supersetWithNext: ["Lateral Raise"],
+                       sets: ["Barbell Bench Press": 4, "Lateral Raise": 4]),
+            BuiltInDay(name: "Pull", exerciseNames: ["Barbell Row", "Chin-Up", "Lat Pulldown", "Face Pull", "Reverse Pec Deck", "Barbell Curl"],
+                       supersetWithNext: ["Face Pull"],
+                       sets: ["Barbell Row": 4, "Chin-Up": 4, "Face Pull": 4, "Reverse Pec Deck": 4]),
+            BuiltInDay(name: "Legs", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Extension", "Leg Curl", "Standing Calf Raise", "Seated Calf Raise"],
+                       supersetWithNext: ["Leg Extension", "Standing Calf Raise"],
+                       sets: ["Back Squat": 4, "Romanian Deadlift": 4, "Leg Press": 4, "Leg Curl": 4]),
         ])
 
     static let fullBody = BuiltInProgram(
         name: "Full Body",
-        summary: "Three short full-body sessions, A, B and C, on non-consecutive days (Monday, Wednesday, Friday), five exercises each. "
-            + "Each day has a squat or hinge, a press and a pull, so the basics come round often. "
-            + "A good start for newer lifters or a tight schedule: most muscles get 6–10 weekly sets, so add sets as you get used to it.",
+        summary: "Three full-body sessions, A, B and C, on non-consecutive days (Monday, Wednesday, Friday), seven exercises each. "
+            + "Each day has a squat or hinge, a press and a pull, then delt, arm and calf work, two pairs of it as supersets. "
+            + "Every major muscle gets 10–12 weekly sets (upper back 18) in 60–75 minutes a session: a good default for three days a week. Newer lifters can start with a set less on each lift and add them back over the first month.",
         days: [
-            BuiltInDay(name: "Full Body A", exerciseNames: ["Back Squat", "Barbell Bench Press", "Barbell Row", "Lateral Raise", "Barbell Curl"]),
-            BuiltInDay(name: "Full Body B", exerciseNames: ["Deadlift", "Overhead Press", "Lat Pulldown", "Leg Press", "Triceps Pushdown"]),
-            BuiltInDay(name: "Full Body C", exerciseNames: ["Hip Thrust", "Incline Dumbbell Press", "Seated Cable Row", "Leg Curl", "Face Pull"]),
+            BuiltInDay(name: "Full Body A", exerciseNames: ["Back Squat", "Barbell Bench Press", "Barbell Row", "Leg Curl", "Lateral Raise", "Barbell Curl", "Triceps Pushdown"],
+                       supersetWithNext: ["Leg Curl", "Barbell Curl"],
+                       sets: ["Back Squat": 4, "Barbell Bench Press": 4, "Leg Curl": 4, "Lateral Raise": 4]),
+            BuiltInDay(name: "Full Body B", exerciseNames: ["Deadlift", "Overhead Press", "Chin-Up", "Leg Press", "Dip", "Face Pull", "Standing Calf Raise"],
+                       supersetWithNext: ["Face Pull"],
+                       sets: ["Deadlift": 3, "Chin-Up": 4, "Face Pull": 4]),
+            BuiltInDay(name: "Full Body C", exerciseNames: ["Hip Thrust", "Incline Dumbbell Press", "Dumbbell Row", "Leg Extension", "Cable Lateral Raise", "Reverse Pec Deck", "Standing Calf Raise"],
+                       supersetWithNext: ["Cable Lateral Raise"],
+                       sets: ["Reverse Pec Deck": 4]),
         ])
 
     // MARK: 2 days a week
@@ -270,11 +297,15 @@ nonisolated enum BuiltInPrograms {
     static let fullBodyTwoDay = BuiltInProgram(
         name: "Full Body · 2 days",
         summary: "For a busy week: two full-body sessions, A and B, two or three days apart (Monday and Thursday, say). "
-            + "Each is seven exercises, about an hour, alternating lower- and upper-body lifts on barbells, machines and cables. "
-            + "Chest, back, quads, hamstrings and glutes land at about 8–11 weekly sets; delts and arms sit around 5–7 and calves and abs get little, so expect slower progress there than on three or more days.",
+            + "Fitting 10 weekly sets for every major muscle into two days takes eight exercises and 80–90 minutes a session, with most lifts at four or five sets; lifts for different muscles are paired as supersets (a press with a pull, a side-delt raise with a rear-delt one) to keep that down. "
+            + "If that is too long, drop a set from each lift: progress slows but still comes.",
         days: [
-            BuiltInDay(name: "Full Body A", exerciseNames: ["Back Squat", "Barbell Bench Press", "Barbell Row", "Romanian Deadlift", "Overhead Press", "Lat Pulldown", "Lateral Raise"]),
-            BuiltInDay(name: "Full Body B", exerciseNames: ["Leg Press", "Incline Dumbbell Press", "Close-Grip Lat Pulldown", "Bulgarian Split Squat", "Machine Chest Press", "Leg Curl", "Face Pull"]),
+            BuiltInDay(name: "Full Body A", exerciseNames: ["Back Squat", "Barbell Bench Press", "Chin-Up", "Romanian Deadlift", "Lateral Raise", "Face Pull", "Triceps Pushdown", "Standing Calf Raise"],
+                       supersetWithNext: ["Barbell Bench Press", "Lateral Raise", "Triceps Pushdown"],
+                       sets: ["Back Squat": 5, "Barbell Bench Press": 5, "Chin-Up": 5, "Romanian Deadlift": 4, "Lateral Raise": 4, "Face Pull": 4, "Triceps Pushdown": 5]),
+            BuiltInDay(name: "Full Body B", exerciseNames: ["Leg Press", "Incline Dumbbell Press", "Barbell Row", "Leg Curl", "Seated Calf Raise", "Cable Lateral Raise", "Reverse Pec Deck", "Barbell Curl"],
+                       supersetWithNext: ["Incline Dumbbell Press", "Leg Curl", "Cable Lateral Raise"],
+                       sets: ["Leg Press": 5, "Incline Dumbbell Press": 5, "Barbell Row": 5, "Leg Curl": 4, "Seated Calf Raise": 4, "Cable Lateral Raise": 4, "Reverse Pec Deck": 4]),
         ])
 
     // MARK: 3 days a week
@@ -282,12 +313,18 @@ nonisolated enum BuiltInPrograms {
     static let upperLowerFull = BuiltInProgram(
         name: "Upper / Lower / Full · 3 days",
         summary: "Three days a week on non-consecutive days (Monday, Wednesday, Friday): an upper day, a lower day, then a full-body day that trains everything a second time with different lifts. "
-            + "Chest, back, quads and glutes get 10–14 weekly sets and hamstrings just under 10; shoulders, arms and calves sit around 6–9, nearer the floor. "
-            + "A step up from the three-day full-body plan in volume and variety.",
+            + "Every major muscle gets 10–14 weekly sets (upper back 16); calves are trained on the lower day only, with a standing and a seated raise. "
+            + "Delt raises and the arm lifts are supersets, so the days run 65–75 minutes. A step up from the three-day full-body plan in variety.",
         days: [
-            BuiltInDay(name: "Upper", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Cable Fly", "Lateral Raise", "Barbell Curl"]),
-            BuiltInDay(name: "Lower", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Hanging Leg Raise"]),
-            BuiltInDay(name: "Full Body", exerciseNames: ["Bulgarian Split Squat", "Incline Dumbbell Press", "Dumbbell Row", "Hip Thrust", "Dip", "Cable Lateral Raise", "Face Pull"]),
+            BuiltInDay(name: "Upper", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Lateral Raise", "Face Pull", "Barbell Curl", "Triceps Pushdown"],
+                       supersetWithNext: ["Lateral Raise", "Barbell Curl"],
+                       sets: ["Barbell Bench Press": 4, "Lat Pulldown": 4, "Lateral Raise": 4]),
+            BuiltInDay(name: "Lower", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Seated Calf Raise"],
+                       supersetWithNext: ["Leg Curl"],
+                       sets: ["Leg Press": 4, "Leg Curl": 4]),
+            BuiltInDay(name: "Full Body", exerciseNames: ["Bulgarian Split Squat", "Incline Dumbbell Press", "Dumbbell Row", "Hip Thrust", "Dip", "Cable Lateral Raise", "Reverse Pec Deck", "Hammer Curl"],
+                       supersetWithNext: ["Cable Lateral Raise"],
+                       sets: ["Reverse Pec Deck": 4]),
         ])
 
     // MARK: 4 days a week
@@ -295,13 +332,16 @@ nonisolated enum BuiltInPrograms {
     static let upperLowerStrengthSize = BuiltInProgram(
         name: "Upper / Lower Strength & Size · 4 days",
         summary: "Four days a week (Monday, Tuesday, Thursday, Friday): a heavy upper and lower day built on barbell lifts in low rep ranges, then a size day for each with dumbbells, machines and cables at 8–15 reps. "
-            + "Chest, back, quads, hamstrings and glutes get 12–16 weekly sets; front and rear delts sit under 10 (about 8 and 7), and a lateral raise finishes the lower size day so side delts get a third session. "
-            + "For lifters past the beginner stage who want strength and muscle together.",
+            + "Every major muscle gets 10–14 weekly sets (upper back 17); the rear delts get a third session from a reverse pec deck that finishes the lower size day. "
+            + "The heavy upper day is the long one, about 80 minutes with its long rests. For lifters past the beginner stage who want strength and muscle together.",
         days: [
-            BuiltInDay(name: "Upper (strength)", exerciseNames: ["Barbell Bench Press", "Pendlay Row", "Overhead Press", "Pull-Up", "Dip", "Lateral Raise", "EZ-Bar Curl"]),
+            BuiltInDay(name: "Upper (strength)", exerciseNames: ["Barbell Bench Press", "Pendlay Row", "Overhead Press", "Pull-Up", "Dip", "Lateral Raise", "EZ-Bar Curl"],
+                       sets: ["EZ-Bar Curl": 4]),
             BuiltInDay(name: "Lower (strength)", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Hanging Leg Raise"]),
-            BuiltInDay(name: "Upper (size)", exerciseNames: ["Incline Dumbbell Press", "Chest-Supported Row", "Lat Pulldown", "Cable Fly", "Cable Lateral Raise", "Face Pull", "Rope Pushdown"]),
-            BuiltInDay(name: "Lower (size)", exerciseNames: ["Hack Squat", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Cable Crunch", "Machine Lateral Raise"]),
+            BuiltInDay(name: "Upper (size)", exerciseNames: ["Incline Dumbbell Press", "Chest-Supported Row", "Lat Pulldown", "Cable Fly", "Cable Lateral Raise", "Face Pull", "Rope Pushdown"],
+                       supersetWithNext: ["Cable Lateral Raise"],
+                       sets: ["Cable Lateral Raise": 4, "Face Pull": 4]),
+            BuiltInDay(name: "Lower (size)", exerciseNames: ["Hack Squat", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Cable Crunch", "Reverse Pec Deck"]),
         ])
 
     static let torsoLimbs = BuiltInProgram(
@@ -309,9 +349,10 @@ nonisolated enum BuiltInPrograms {
         summary: "Four days a week (Monday, Tuesday, Thursday, Friday) alternating torso (chest, back and shoulders) with limbs (legs plus arms). "
             + "Arms are trained on leg days, so the torso days are not cut short by curls and pushdowns, and every delt head gets direct work. "
             + "The curl and triceps lift on each limbs day are a superset, which saves about ten minutes. "
-            + "Most muscles land at 10–17 weekly sets, rear delts just under; a good pick if you want more arm and shoulder work than a standard upper/lower split.",
+            + "Every major muscle lands at 10–14 weekly sets (upper back 18); a good pick if you want more arm and shoulder work than a standard upper/lower split.",
         days: [
-            BuiltInDay(name: "Torso A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Cable Fly", "Lateral Raise", "Face Pull"]),
+            BuiltInDay(name: "Torso A", exerciseNames: ["Barbell Bench Press", "Barbell Row", "Overhead Press", "Lat Pulldown", "Cable Fly", "Lateral Raise", "Face Pull"],
+                       sets: ["Face Pull": 4]),
             BuiltInDay(name: "Limbs A", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Curl", "Standing Calf Raise", "EZ-Bar Curl", "Skull Crusher", "Hanging Leg Raise"],
                        supersetWithNext: ["EZ-Bar Curl"]),
             BuiltInDay(name: "Torso B", exerciseNames: ["Incline Dumbbell Press", "Pull-Up", "Seated Cable Row", "Machine Chest Press", "Dumbbell Shoulder Press", "Cable Lateral Raise", "Reverse Pec Deck"]),
@@ -328,7 +369,8 @@ nonisolated enum BuiltInPrograms {
             + "For experienced lifters with the time and sleep to recover from five sessions.",
         days: [
             BuiltInDay(name: "Push", exerciseNames: ["Barbell Bench Press", "Overhead Press", "Incline Dumbbell Press", "Cable Fly", "Lateral Raise", "Rope Pushdown"]),
-            BuiltInDay(name: "Pull", exerciseNames: ["Pull-Up", "Barbell Row", "Straight-Arm Pulldown", "Face Pull", "Barbell Curl", "Hammer Curl"]),
+            BuiltInDay(name: "Pull", exerciseNames: ["Pull-Up", "Barbell Row", "Straight-Arm Pulldown", "Face Pull", "Barbell Curl", "Hammer Curl"],
+                       sets: ["Face Pull": 4]),
             BuiltInDay(name: "Legs", exerciseNames: ["Back Squat", "Romanian Deadlift", "Leg Press", "Leg Curl", "Standing Calf Raise", "Hanging Leg Raise"]),
             BuiltInDay(name: "Upper", exerciseNames: ["Incline Barbell Bench Press", "Chest-Supported Row", "Lat Pulldown", "Dumbbell Shoulder Press", "Cable Lateral Raise", "Reverse Pec Deck", "Overhead Triceps Extension"]),
             BuiltInDay(name: "Lower", exerciseNames: ["Hack Squat", "Hip Thrust", "Leg Extension", "Seated Leg Curl", "Seated Calf Raise", "Cable Crunch"]),

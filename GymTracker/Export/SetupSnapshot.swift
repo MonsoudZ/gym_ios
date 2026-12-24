@@ -42,6 +42,8 @@ nonisolated struct SetupSnapshot: Codable, Equatable, Sendable {
         var exercises: [String]
         /// Names of exercises supersetted with the next one. Absent from older files.
         var supersetWithNext: [String]? = nil
+        /// Sets on this day where they differ from the exercise's own, by name. Absent from older files.
+        var sets: [String: Int]? = nil
     }
 
     /// The choices the lifter made in Settings and onboarding, and the nutrition engine's running

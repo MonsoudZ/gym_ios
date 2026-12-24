@@ -118,6 +118,10 @@ enum Seeder {
             }
         }
         offered.formUnion(BuiltInPrograms.all.map(\.name))
+        if !programs.isEmpty {
+            if exercises == nil { exercises = context.all(Exercise.self) }
+            updateUnchangedBuiltIns(programs, exercises: exercises ?? [])
+        }
         // Programs seeded before summaries existed: a built-in still under its own name gets its
         // description. An empty summary is never shown, so nothing the lifter wrote is replaced.
         for program in programs where program.summary.isEmpty {
@@ -137,6 +141,19 @@ enum Seeder {
         context.saveOrLog()
     }
 
+    /// Brings a built-in program the lifter never edited up to the current version: one that
+    /// still matches an older definition (PreviousBuiltInPrograms) exactly. Its days are kept and
+    /// rewritten in place, so the rotation carries on where it was. An edited program matches no
+    /// old version and is left alone; once updated it matches none either, so this runs once.
+    static func updateUnchangedBuiltIns(_ programs: [Program], exercises: [Exercise]) {
+        for program in programs {
+            guard let current = BuiltInPrograms.named(program.name),
+                  let previous = PreviousBuiltInPrograms.all.first(where: { program.isUnedited($0, exercises: exercises) })
+            else { continue }
+            program.update(to: current, from: previous, exercises: exercises)
+        }
+    }
+
     /// The built-in program names this install has been offered (`offeredBuiltInProgramsRaw`).
     static func offeredBuiltInPrograms(_ settings: UserSettings?) -> Set<String> {
         let lines = (settings?.offeredBuiltInProgramsRaw ?? "").split(separator: "\n")
@@ -145,7 +162,7 @@ enum Seeder {
 
     /// One name per line, in `BuiltInPrograms.all` order, then any name no longer shipped, so a
     /// built-in that is dropped and later brought back is still remembered as offered.
-    private static func offeredRaw(_ names: Set<String>) -> String {
+    static func offeredRaw(_ names: Set<String>) -> String {
         let known = BuiltInPrograms.all.map(\.name).filter { names.contains($0) }
         let retired = names.subtracting(known).sorted()
         return (known + retired).joined(separator: "\n")

@@ -85,12 +85,16 @@ enum PlanService {
         return VolumeTracker.weeklyVolume(sets)
     }
 
-    static func prescription(for exercise: Exercise, readiness: Readiness?, weeklyVolume: [Muscle: Double], metric: Bool) -> Prescription {
+    /// `setCount` is the day's count for the lift when it has its own (`ProgramDay.setCount(for:)`).
+    static func prescription(for exercise: Exercise, readiness: Readiness?, weeklyVolume: [Muscle: Double], metric: Bool,
+                             setCount: Int? = nil) -> Prescription {
+        var config = exercise.config
+        if let setCount { config.setCount = setCount }
         // A muscle with no sets in the window is at zero, not unknown: the stall check's first
         // step (under 10 sets, add a set) must see it rather than skip straight to a deload.
         let primaryVolume = exercise.primaryMuscle.map { weeklyVolume[$0] ?? 0 }
         return ProgressionEngine.prescription(history: exercise.sessionResults(),
-                                              config: exercise.config,
+                                              config: config,
                                               muscles: exercise.muscles,
                                               readiness: readiness,
                                               weeklySetsForPrimaryMuscle: primaryVolume,
@@ -107,7 +111,8 @@ enum PlanService {
         let volume = volume ?? averageWeeklyVolume(completedSessions: completedSessions)
         return dayExercises.map { exercise in
             PlannedExercise(exercise: exercise,
-                            prescription: prescription(for: exercise, readiness: readiness, weeklyVolume: volume, metric: metric))
+                            prescription: prescription(for: exercise, readiness: readiness, weeklyVolume: volume, metric: metric,
+                                                       setCount: day.setCount(for: exercise)))
         }
     }
 

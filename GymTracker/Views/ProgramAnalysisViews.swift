@@ -42,7 +42,12 @@ struct ProgramAnalysisSection: View {
             }
             Spacer()
             Button("Apply") {
-                exercise?.setCount = suggestion.toSets
+                guard let exercise else { return }
+                // On this program's days only: the exercise keeps its own count elsewhere.
+                let extra = suggestion.toSets - suggestion.fromSets
+                for day in program.days where day.exerciseIDs.contains(exercise.id) {
+                    day.setSetCount(min(ProgramAnalysis.maxSuggestedSets, day.setCount(for: exercise) + extra), for: exercise)
+                }
                 context.saveOrLog()
             }
             .buttonStyle(.bordered)
@@ -54,7 +59,7 @@ struct ProgramAnalysisSection: View {
     private func footer(_ result: ProgramAnalysis.Result, sessionsPerWeek: Int?, hasSuggestions: Bool) -> String {
         var lines = ProgramAnalysis.notes(result)
         if hasSuggestions {
-            lines.append("A suggested set count follows the exercise into every program that has it.")
+            lines.append("Apply changes the sets in this program only.")
         }
         if let sessionsPerWeek, sessionsPerWeek != program.days.count {
             lines.append("Counted at your \(Units.count(sessionsPerWeek, "workout")) a week (Settings → Training), so the \(Units.count(program.days.count, "day")) take \(sessionsPerWeek < program.days.count ? "more" : "less") than a week to go round.")

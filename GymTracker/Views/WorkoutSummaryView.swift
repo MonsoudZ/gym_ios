@@ -9,6 +9,7 @@ struct WorkoutSummaryView: View {
     @Environment(\.dismiss) private var dismiss
     @Query private var settingsList: [UserSettings]
     @Query(filter: #Predicate<WorkoutSession> { $0.isCompleted }) private var completedSessions: [WorkoutSession]
+    @Query private var programDays: [ProgramDay]
 
     private var metric: Bool { settingsList.first?.usesMetric ?? false }
     private func format(_ kg: Double) -> String { Units.weight(kg, metric: metric) }
@@ -72,7 +73,9 @@ struct WorkoutSummaryView: View {
     private func liftRow(_ exercise: Exercise, lift: LiftReport, volume: [Muscle: Double]) -> some View {
         // "100 kg × 8, 8, 7" when every set was at one weight; each set in full when they differ.
         let setsText = Units.sets(session.sets(for: exercise).map(\.logged), metric: metric, rpe: false)
-        let next = PlanService.prescription(for: exercise, readiness: nil, weeklyVolume: volume, metric: metric)
+        let day = programDays.first { $0.id == session.programDayID }
+        let next = PlanService.prescription(for: exercise, readiness: nil, weeklyVolume: volume, metric: metric,
+                                            setCount: day?.setCount(for: exercise))
         return VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
                 Text(exercise.name).font(.body.weight(.medium))

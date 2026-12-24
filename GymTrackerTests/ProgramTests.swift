@@ -130,13 +130,24 @@ final class ProgramTests: XCTestCase {
         XCTAssertTrue(program.matchesBuiltIn(exercises: exercises))
         let before = program.analysis(exercises: exercises).weeklySets[.chest] ?? 0
 
-        // One more set of bench, on both upper days: chest goes up by two a week. Set counts
-        // don't make the program differ from its description; the live numbers carry them.
+        // One more set of bench on the day: chest goes up by one a week. Set counts don't make
+        // the program differ from its description; the live numbers carry them.
         let bench = exercises.first { $0.name == "Barbell Bench Press" }!
-        bench.setCount += 1
-        let benchDays = program.orderedDays.filter { $0.exerciseIDs.contains(bench.id) }.count
-        XCTAssertEqual(program.analysis(exercises: exercises).weeklySets[.chest] ?? 0, before + Double(benchDays), accuracy: 1e-9)
+        let benchDay = program.orderedDays.first { $0.exerciseIDs.contains(bench.id) }!
+        benchDay.setSetCount(benchDay.setCount(for: bench) + 1, for: bench)
+        XCTAssertEqual(program.analysis(exercises: exercises).weeklySets[.chest] ?? 0, before + 1, accuracy: 1e-9)
         XCTAssertTrue(program.matchesBuiltIn(exercises: exercises))
+        XCTAssertFalse(program.isUnedited(BuiltInPrograms.upperLower, exercises: exercises), "but it is no longer exactly the built-in")
+
+        // The day's count wins over the exercise's own; the exercise's applies where a day has none.
+        let ownBefore = bench.setCount
+        bench.setCount = 2
+        XCTAssertEqual(benchDay.setCount(for: bench), BuiltInPrograms.upperLower.days[0].sets["Barbell Bench Press"]! + 1)
+        bench.setCount = ownBefore
+        let pushdown = exercises.first { $0.name == "Triceps Pushdown" }!
+        XCTAssertEqual(benchDay.setCount(for: pushdown), pushdown.setCount)
+        benchDay.setSetCount(pushdown.setCount, for: pushdown)
+        XCTAssertNil(benchDay.setCountsByExerciseID[pushdown.id.uuidString], "the exercise's own count needs no entry")
 
         // Dropping an exercise does.
         program.orderedDays[0].exerciseIDs.removeLast()
@@ -202,7 +213,11 @@ final class BuiltInProgramTests: XCTestCase {
             XCTAssertEqual(Set(dayNames).count, dayNames.count, "\(program.name) day names are unique")
             for day in program.days {
                 XCTAssertFalse(day.exerciseNames.isEmpty, "\(program.name) / \(day.name)")
-                XCTAssertLessThanOrEqual(day.exerciseNames.count, 7, "\(program.name) / \(day.name) is too long a session")
+                XCTAssertLessThanOrEqual(day.exerciseNames.count, 8, "\(program.name) / \(day.name) is too long a session")
+                for (name, sets) in day.sets {
+                    XCTAssertTrue(day.exerciseNames.contains(name), "\(program.name) / \(day.name) sets the count of \(name), which isn't on the day")
+                    XCTAssertTrue((1...ProgramAnalysis.maxSuggestedSets).contains(sets), "\(program.name) / \(day.name): \(name) at \(sets) sets")
+                }
                 XCTAssertEqual(Set(day.exerciseNames).count, day.exerciseNames.count, "\(program.name) / \(day.name) repeats a lift")
                 for name in day.exerciseNames {
                     XCTAssertNotNil(ExerciseLibrary.spec(name), "\(program.name) / \(day.name) names unknown exercise \(name)")
@@ -221,26 +236,77 @@ final class BuiltInProgramTests: XCTestCase {
         XCTAssertTrue(Set(2...5).isSubset(of: dayCounts), "day counts offered: \(dayCounts.sorted())")
     }
 
-    /// One run through the days is a week. No built-in asks for more than 20 weighted sets of any
-    /// muscle, and the newer four- and five-day programs put the big muscles in the 10–20 band.
+    /// One run through the days is a week. Every built-in, as the app's own analysis counts it on
+    /// the seeded program, puts every major muscle at 10–20 weighted sets, no muscle over 20, and
+    /// no session past 90 minutes; the editor has nothing to suggest for any of them.
     func testWeeklyVolumeStaysInTheBand() {
-        func weekly(_ program: BuiltInProgram) -> [Muscle: Double] {
-            let sets = program.days.flatMap(\.specs).flatMap { spec in
-                Array(repeating: VolumeSet(muscles: spec.muscles), count: spec.setCount)
+        let exercises = ExerciseLibrary.all.map { Exercise(spec: $0) }
+        for builtIn in BuiltInPrograms.all {
+            let program = Program.make(from: builtIn, exercises: exercises)
+            let result = program.analysis(exercises: exercises)
+            XCTAssertEqual(result.low.map(\.muscle), [], "\(builtIn.name) is under 10 sets a week")
+            XCTAssertEqual(result.high.map(\.muscle), [], "\(builtIn.name) is over 20 sets a week")
+            for muscle in ProgramAnalysis.majorMuscles {
+                XCTAssertEqual(VolumeTracker.band(result.weeklySets[muscle] ?? 0), .ok, "\(builtIn.name): \(muscle.displayName)")
             }
-            return VolumeTracker.weeklyVolume(sets)
+            for day in result.days {
+                XCTAssertLessThanOrEqual(day.minutes, 90, "\(builtIn.name) / \(day.name)")
+            }
+            XCTAssertEqual(ProgramAnalysis.suggestions(program.planned(from: exercises)).count, 0, builtIn.name)
         }
-        for program in BuiltInPrograms.all {
-            for (muscle, sets) in weekly(program) {
-                XCTAssertNotEqual(VolumeTracker.band(sets), .high, "\(program.name): \(muscle.displayName) at \(sets)")
-            }
-        }
-        let big: [Muscle] = [.chest, .lats, .upperBack, .quads, .hamstrings, .glutes, .sideDelt]
-        for program in newBuiltIns where program.days.count >= 4 {
-            let volume = weekly(program)
-            for muscle in big {
-                XCTAssertEqual(VolumeTracker.band(volume[muscle] ?? 0), .ok, "\(program.name): \(muscle.displayName) at \(volume[muscle] ?? 0)")
-            }
+    }
+
+    /// A built-in the lifter never touched follows the current version, in place: its days keep
+    /// their ids, so the rotation carries on. An edited one, and a summary the lifter wrote, stay.
+    @MainActor
+    func testAnUneditedOlderBuiltInIsBroughtUpToDateAndAnEditedOneIsLeftAlone() throws {
+        let context = try makeContext()
+        Seeder.seedIfNeeded(context: context)
+        let settings = try XCTUnwrap(context.fetch(FetchDescriptor<UserSettings>()).first)
+        let exercises = try context.fetch(FetchDescriptor<Exercise>())
+        let old = PreviousBuiltInPrograms.December2026.self
+        let upperLower = Program.make(from: old.upperLower, exercises: exercises)
+        let fullBody = Program.make(from: old.fullBody, exercises: exercises)
+        let pushPullLegs = Program.make(from: old.pushPullLegs, exercises: exercises)
+        let arms = Program.make(from: BuiltInPrograms.upperLowerArmsShoulders, exercises: exercises)
+        for program in [upperLower, fullBody, pushPullLegs, arms] { context.insert(program) }
+        // Full Body loses an exercise; Push / Pull / Legs keeps its days but gets the lifter's own words.
+        fullBody.orderedDays[0].exerciseIDs.removeLast()
+        let editedFullBody = fullBody.orderedDays.map(\.exerciseIDs)
+        pushPullLegs.summary = "My push day comes first."
+        let dayIDs = upperLower.orderedDays.map(\.id)
+        settings.activeProgramID = upperLower.id
+        settings.offeredBuiltInProgramsRaw = Seeder.offeredRaw(Set(BuiltInPrograms.all.map(\.name)))
+        context.saveOrLog()
+
+        Seeder.ensurePrograms(context: context)
+
+        XCTAssertEqual(upperLower.orderedDays.map(\.id), dayIDs, "the same days, so the rotation carries on")
+        XCTAssertTrue(upperLower.isUnedited(BuiltInPrograms.upperLower, exercises: exercises), "exercises, supersets and set counts are the new version's")
+        XCTAssertEqual(upperLower.summary, BuiltInPrograms.upperLower.summary)
+        XCTAssertEqual(upperLower.analysis(exercises: exercises).low.count, 0)
+        XCTAssertEqual(fullBody.orderedDays.map(\.exerciseIDs), editedFullBody, "an edited program is left alone")
+        XCTAssertEqual(fullBody.summary, old.fullBody.summary)
+        XCTAssertTrue(pushPullLegs.isUnedited(BuiltInPrograms.pushPullLegs, exercises: exercises))
+        XCTAssertEqual(pushPullLegs.summary, "My push day comes first.", "a summary the lifter wrote stays")
+        XCTAssertTrue(arms.isUnedited(BuiltInPrograms.upperLowerArmsShoulders, exercises: exercises), "an unchanged built-in is untouched")
+        XCTAssertEqual(settings.activeProgramID, upperLower.id)
+
+        // Running again changes nothing.
+        let after = upperLower.orderedDays.map { ($0.exerciseIDs, $0.setCountsByExerciseID) }
+        Seeder.ensurePrograms(context: context)
+        XCTAssertEqual(upperLower.orderedDays.map(\.exerciseIDs), after.map(\.0))
+        XCTAssertEqual(upperLower.orderedDays.map(\.setCountsByExerciseID), after.map(\.1))
+    }
+
+    /// Every older definition still names its own built-in, with the same day names, so an
+    /// unedited copy can be updated in place.
+    func testEveryOlderDefinitionHasACurrentOneWithTheSameDays() {
+        for previous in PreviousBuiltInPrograms.all {
+            let current = BuiltInPrograms.named(previous.name)
+            XCTAssertNotNil(current, previous.name)
+            XCTAssertEqual(current?.days.map(\.name), previous.days.map(\.name), previous.name)
+            XCTAssertNotEqual(current, previous, "\(previous.name) has not changed, so it needs no entry")
         }
     }
 
@@ -258,7 +324,12 @@ final class BuiltInProgramTests: XCTestCase {
             XCTAssertEqual(program.orderedDays.map(\.name), builtIn.days.map(\.name))
             for (day, builtInDay) in zip(program.orderedDays, builtIn.days) {
                 XCTAssertEqual(day.exercises(from: exercises).map(\.name), builtInDay.exerciseNames, "\(program.name) / \(day.name)")
+                for exercise in day.exercises(from: exercises) {
+                    let expected = builtInDay.sets[exercise.name] ?? exercise.setCount
+                    XCTAssertEqual(day.setCount(for: exercise), expected, "\(program.name) / \(day.name) / \(exercise.name)")
+                }
             }
+            XCTAssertTrue(program.isUnedited(builtIn, exercises: exercises))
         }
         let settings = try XCTUnwrap(context.fetch(FetchDescriptor<UserSettings>()).first)
         XCTAssertEqual(settings.activeProgram(in: programs)?.name, BuiltInPrograms.upperLower.name)
